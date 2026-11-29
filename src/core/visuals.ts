@@ -316,6 +316,27 @@ export function artworkPalette(img: CanvasImageSource | null): ArtColor[] {
   return out;
 }
 
+/**
+ * The two colours a track's visuals use, and how saturated: the artwork's main colour first. The second must stand
+ * apart from it (the picture lives on the contrast of the two): the artwork's second colour when it is far enough
+ * round the colour wheel, otherwise one opposite the first (leaning towards the artwork's second colour, if any). The
+ * colours stay vivid even for a muted cover (only a little less saturated); a grey cover uses the track's own colour.
+ */
+export function trackColours(tr: Pick<TrackVisual, 'hue' | 'palette'>): [number, number, number] {
+  const p = tr.palette;
+  const away = (a: number, b: number) => { const d = Math.abs(a - b) % 1; return Math.min(d, 1 - d); };
+  if (!p.length || p[0].s < 0.15) return [tr.hue, (tr.hue + 0.42) % 1, 1];
+  const h1 = p[0].h;
+  let h2: number;
+  if (p.length > 1 && p[1].s >= 0.15 && away(h1, p[1].h) >= 0.22) h2 = p[1].h;
+  else {
+    // Towards the side the artwork's second colour is on (else clockwise), a little short of the opposite colour.
+    const side = p.length > 1 ? (((p[1].h - h1 + 1.5) % 1) - 0.5 < 0 ? -1 : 1) : 1;
+    h2 = (h1 + side * 0.42 + 1) % 1;
+  }
+  return [h1, h2, Math.min(1, Math.max(0.8, p[0].s / 0.55))];
+}
+
 function circularMean(ps: { h: number; w: number }[]) {
   let x = 0, y = 0;
   for (const p of ps) { x += Math.cos(p.h * 2 * Math.PI) * p.w; y += Math.sin(p.h * 2 * Math.PI) * p.w; }
@@ -416,11 +437,7 @@ export class VisualPainter {
     const incoming = main + 1 < this.tracks.length && this.tracks[main + 1].start <= t ? main + 1 : null;
     // The colours: the artwork's two main colours (the second, if it has only one, a near neighbour of it), as
     // saturated as the artwork is; without artwork the track's colour in the timeline.
-    const hues = (k: number): [number, number, number] => {
-      const tr = this.tracks[k], p = tr.palette;
-      if (p.length) return [p[0].h, p.length > 1 ? p[1].h : (p[0].h + 0.06) % 1, Math.min(1, Math.max(0.1, p[0].s / 0.55))];
-      return [tr.hue, (tr.hue + 0.33) % 1, 1];
-    };
+    const hues = (k: number): [number, number, number] => trackColours(this.tracks[k]);
     let [hue, hue2, sat] = this.tracks.length ? hues(main) : [0.6, 0.9, 1];
     if (incoming != null) {
       const a = this.tracks[incoming].start, b = Math.max(a + 0.01, this.tracks[incoming].landing);
@@ -636,7 +653,7 @@ export class VisualPainter {
       ctx.drawImage(g, -this.w / 2, -this.h / 2, this.w, this.h);
       ctx.restore();
     };
-    const base = (0.1 + 0.18 * m.intensity + 0.1 * m.kick * m.intensity) * (m.kind === 'breakdown' ? 0.8 : 1);
+    const base = (0.05 + 0.1 * m.intensity + 0.06 * m.kick * m.intensity) * (m.kind === 'breakdown' ? 0.8 : 1);
     if (m.incoming != null) {
       const tr = this.tracks[m.incoming];
       const x = Math.min(1, Math.max(0, (m.t - tr.start) / Math.max(0.01, tr.landing - tr.start)));
