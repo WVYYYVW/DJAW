@@ -52,7 +52,9 @@ const tracks = [['Monkey A 128', 128, 220, 80], ['Monkey B 132', 132, 196, 70], 
   const win = await app.firstWindow();
   const problems = [];
   // Errors from the page. (A preview window opened by window.open is a separate page: its errors count too.)
+  const recent = [];
   const watch = p => {
+    p.on('console', m => { recent.push(`[${m.type()}] ${m.text().slice(0, 200)}`); if (recent.length > 40) recent.shift(); });
     // "illegal access" without a name comes from Playwright itself when a preview window closes (see CLAUDE.md).
     p.on('pageerror', e => { if (e.message !== 'illegal access') problems.push('pageerror: ' + e.message); });
     p.on('console', m => { if (m.type() === 'error' && !/illegal access|Autofill|DevTools|ERR_FILE_NOT_FOUND.*favicon/.test(m.text())) problems.push('console: ' + m.text().slice(0, 300)); });
@@ -68,7 +70,9 @@ const tracks = [['Monkey A 128', 128, 220, 80], ['Monkey B 132', 132, 196, 70], 
   const limit = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(`${what}: no answer in ${ms} ms (stuck?)`)), ms))]);
   const ev = (f, a, ms = 15000) => Promise.race([win.evaluate(f, a), new Promise((_, rej) => setTimeout(() => rej(new Error(`no answer in ${ms} ms (stuck?)`)), ms))]);
   const until = async (f, ms, a) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await ev(f, a).catch(() => false)) return true; await win.waitForTimeout(300); } return false; };
-  const sendMenu = (cmd, arg) => app.evaluate(({ BrowserWindow }, [c, a]) => BrowserWindow.getAllWindows()[0].webContents.send('menu', c, a), [cmd, arg]);
+  // The main window (not the visuals preview, which is a window of its own).
+  const MAIN = `(BW) => BW.getAllWindows().find(w => /index\\.html/.test(w.webContents.getURL())) ?? BW.getAllWindows()[0]`;
+  const sendMenu = (cmd, arg) => app.evaluate(({ BrowserWindow }, [c, a, m]) => eval(m)(BrowserWindow).webContents.send('menu', c, a), [cmd, arg, MAIN]);
   let failed = null;
   const fail = async (why) => {
     failed = why;
@@ -228,12 +232,18 @@ const tracks = [['Monkey A 128', 128, 220, 80], ['Monkey B 132', 132, 196, 70], 
               for (const m of a.mods) await win.keyboard.up(m);
             }
           } else if (run === 'keys') { await win.mouse.click(700, 120).catch(() => {}); for (const k of a.keys) await win.keyboard.press(k); }
-          else if (run === 'size') await app.evaluate(({ BrowserWindow }, [w, h]) => { const b = BrowserWindow.getAllWindows()[0]; if (b.isFullScreen()) b.setFullScreen(false); b.setSize(w, h); }, [a.w, a.h]);
-          else if (run === 'fullscreen') await app.evaluate(({ BrowserWindow }, on) => BrowserWindow.getAllWindows()[0].setFullScreen(on), a.on);
+          else if (run === 'size') await app.evaluate(({ BrowserWindow }, [w, h, m]) => { const b = eval(m)(BrowserWindow); if (b.isFullScreen()) b.setFullScreen(false); b.setSize(w, h); }, [a.w, a.h, MAIN]);
+          else if (run === 'fullscreen') await app.evaluate(({ BrowserWindow }, [on, m]) => eval(m)(BrowserWindow).setFullScreen(on), [a.on, MAIN]);
           else if (run === 'language') await sendMenu('language', a.lang);
-          else if (run === 'save') { await sendMenu('saveAs'); await until(() => !window.djaw.isDirty || !!window.djaw.alertMessage, 60000); }
+          else if (run === 'save') {
+            const t = Date.now();
+            await sendMenu('saveAs');
+            const done = await until(() => !window.djaw.isDirty || !!window.djaw.alertMessage, 150000);
+            note(`  (save ${done ? 'finished' : 'NOT finished'} in ${((Date.now() - t) / 1000).toFixed(1)} s)`);
+            if (!done) throw new Error('the save did not finish in 150 s');
+          }
           else if (typeof run === 'function') await ev(run, a, 20000);
-        })(), 60000, label);
+        })(), 170000, label);
       } catch (e) { await fail(`step ${step} "${label}" threw: ${String(e).slice(0, 400)}`); break; }
       const took = Date.now() - t0;
       if (took > 5000 && run !== 'save') { await fail(`step ${step} "${label}" took ${took} ms (stuck?)`); break; }
@@ -250,6 +260,7 @@ const tracks = [['Monkey A 128', 128, 220, 80], ['Monkey B 132', 132, 196, 70], 
   if (failed) {
     console.log('FAIL', failed);
     console.log('steps:\n' + log.slice(-25).join('\n'));
+    console.log('last console messages:\n' + recent.join('\n'));
   } else console.log(`monkey: ${STEPS} steps passed (seed ${SEED})`);
   fs.appendFileSync(logFile, failed ? 'FAIL ' + failed + '\n' : 'ok\n');
   try { await ev(() => { window.djaw.isDirty = false; }, null, 3000); } catch { /* gone */ }

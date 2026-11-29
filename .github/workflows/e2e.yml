@@ -67,7 +67,7 @@ jobs:
       matrix:
         os: ${{ fromJSON(inputs.systems == 'mac' && '["macos-latest"]' || inputs.systems == 'windows' && '["windows-latest"]' || '["macos-latest","windows-latest"]') }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -95,6 +95,8 @@ jobs:
         run: command -v ffmpeg || ( [ "$RUNNER_OS" = "Windows" ] && choco install ffmpeg -y --no-progress >/dev/null || brew install ffmpeg >/dev/null ); ffmpeg -version | head -1
       - name: Sound and pictures in step (exported MP4 / M4A)
         run: node tests/e2e/av-sync.cjs ${{ matrix.os == 'macos-latest' && 'dist/mac-arm64/DJAW.app/Contents/MacOS/DJAW' || 'dist/win-unpacked/DJAW.exe' }}
+      - name: Random operations (monkey test)
+        run: node tests/e2e/monkey.cjs ${{ matrix.os == 'macos-latest' && 'dist/mac-arm64/DJAW.app/Contents/MacOS/DJAW' || 'dist/win-unpacked/DJAW.exe' }} 200 ${{ github.run_number }}
       - name: Windows crash reports (when something crashed)
         if: failure() && runner.os == 'Windows'
         shell: pwsh

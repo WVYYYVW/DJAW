@@ -1999,10 +1999,13 @@ export class MixStore {
         const used = new Set([...this.clips, ...this.layers, ...this.samples].map(c => c.url));
         const wantedUrls = [...ids.entries()].filter(([u]) => fs.existsSync(u) && (this.embedLibraryAudio || used.has(u)));
         const media: { id: string; file: string; name?: string }[] = [];
+        const t0 = performance.now();
         for (const [u, id] of wantedUrls) media.push(this.compressAudio ? await this.losslessCopy(u, id) : { id, file: u });
         media.sort((a, b) => a.id.localeCompare(b.id));
+        const t1 = performance.now();
         // Writing into the file the media is read from: copy those out of the old package first.
         await writeProjectAsync(this.makeProjectFile(target!), media, target!);
+        console.info(`[DJAW] saved ${media.length} audio files: preparing ${((t1 - t0) / 1000).toFixed(1)} s, writing ${((performance.now() - t1) / 1000).toFixed(1)} s`);
       } else {
         fs.writeFileSync(target!, encodeProject(this.makeProjectFile(target!)));
       }
