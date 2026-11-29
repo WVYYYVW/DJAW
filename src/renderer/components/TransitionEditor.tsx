@@ -352,6 +352,10 @@ export function TransitionEditor({ id }: { id: string }) {
     return () => window.removeEventListener('keydown', key, true);
   });
   // What the lanes area holds besides the lanes themselves (ruler, stem status, gaps, padding), measured after drawing.
+  // That can depend on the lanes' height (a scroll bar appears, the stem status wraps onto another line, the lanes
+  // shrink, the scroll bar goes, …): for one size of the area it may only grow after a few tries, so it always
+  // settles (it used to go back and forth until React gave up — a blank window, or one that stopped responding).
+  const settle = useRef({ key: '', tries: 0 });
   useLayoutEffect(() => {
     const el = lanesEl.current;
     if (!el || !el.lastElementChild) return;
@@ -359,7 +363,12 @@ export function TransitionEditor({ id }: { id: string }) {
     el.querySelectorAll<HTMLElement>('canvas.lane-canvas').forEach(c => { lanesSum += c.offsetHeight; });
     const content = el.lastElementChild.getBoundingClientRect().bottom - el.getBoundingClientRect().top + el.scrollTop + 10;
     const o = Math.ceil(content - lanesSum);
-    if (lanesSum > 0 && Math.abs(o - overhead) > 2) setOverhead(o);
+    if (!(lanesSum > 0) || Math.abs(o - overhead) <= 2) return;
+    const key = `${Math.round(lanesSize.width)}x${Math.round(lanesSize.height)}/${page}`;
+    if (settle.current.key !== key) settle.current = { key, tries: 0 };
+    if (++settle.current.tries > 3 && o < overhead) return;
+    if (settle.current.tries > 12) return;
+    setOverhead(o);
   });
   if (i == null || i === 0) return null;
   const prev = s.clips[i - 1], clip = s.clips[i];

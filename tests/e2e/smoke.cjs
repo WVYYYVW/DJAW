@@ -261,6 +261,38 @@ const check = (name, ok, detail) => { results.push({ name, ok: !!ok, detail }); 
     });
     check('stem separation', stems.ok, stems);
 
+    // The stems are heard: the transition into track 2 with track 1's vocal and instrumental lanes at 0 (and track 2's
+    // volume at 0) is silent in playback, and as loud as before without them.
+    const stemSound = stems.ok ? await ev(async () => {
+      const s = window.djaw, id = s.clips[1].id;
+      const before0 = JSON.stringify({ t: s.clip(id).transition, l: s.clip(id).lanes, b: s.clip(id).transitionBars });
+      if (s.clip(id).transitionBars < 4) s.setTransitionLength(id, 8);
+      s.applyTransition(id, 'custom', s.clip(id).transitionBars);
+      const c = s.clip(id), from = c.start + s.barLength, to = c.start + (c.transitionBars - 1) * s.barLength;
+      const measure = async () => {
+        let sum = 0, count = 0;
+        s.player.onTap = (mono, start) => { for (let i = 0; i < mono.length; i += 4) { const t = (start + i) / 44100; if (t >= from && t < to) { sum += mono[i] * mono[i]; count++; } } };
+        await s.player.setTap(true);
+        s.seek(from); await s.play();
+        const t0 = Date.now();
+        while (Date.now() - t0 < 4000 && count < 44100 * 1.5 / 4) await new Promise(r => setTimeout(r, 100));
+        s.pause(); await s.player.setTap(false);
+        return { rms: Math.sqrt(sum / Math.max(1, count)), count };
+      };
+      const before = await measure();
+      const zero = () => [{ id: 'z0', x: 0, y: 0 }, { id: 'z1', x: 1, y: 0 }];
+      s.setLanes(id, { ...s.clip(id).lanes, outVocal: zero(), outInstrumental: zero(), inVolume: zero() });
+      const t0 = Date.now();
+      while (s.stemProgress.size && Date.now() - t0 < 240000) await new Promise(r => setTimeout(r, 300));
+      const stemsSent = Object.keys(s.mixMessage().stems).length;
+      const after = await measure();
+      const now = () => JSON.stringify({ t: s.clip(id).transition, l: s.clip(id).lanes, b: s.clip(id).transitionBars });
+      for (let k = 0; k < 4 && now() !== before0; k++) s.undo();
+      const restored = now() === before0;
+      return { before, after, stemsSent, restored };
+    }) : null;
+    check('stem lanes change the sound (playback)', !!stemSound && stemSound.before.rms > 0.02 && stemSound.after.count > 1000 && stemSound.after.rms < stemSound.before.rms * 0.05 && stemSound.restored, stemSound);
+
     // Sampler + loop, then play across them.
     const edit = await ev(async f => {
       const s = window.djaw;
