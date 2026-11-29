@@ -61,13 +61,18 @@ const tracks = [['Monkey A 128', 128, 220, 80], ['Monkey B 132', 132, 196, 70], 
   watch(win);
   app.on('window', p => watch(p));
   const log = [];
+  const logFile = path.join(out, 'monkey-log.txt');
+  fs.writeFileSync(logFile, `seed ${SEED}\n`);
+  const note = line => { log.push(line); fs.appendFileSync(logFile, line + '\n'); };
+  /** Anything outside the page (input, the main process): a time limit too, so a stuck step is reported, not waited on. */
+  const limit = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(`${what}: no answer in ${ms} ms (stuck?)`)), ms))]);
   const ev = (f, a, ms = 15000) => Promise.race([win.evaluate(f, a), new Promise((_, rej) => setTimeout(() => rej(new Error(`no answer in ${ms} ms (stuck?)`)), ms))]);
   const until = async (f, ms, a) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await ev(f, a).catch(() => false)) return true; await win.waitForTimeout(300); } return false; };
   const sendMenu = (cmd, arg) => app.evaluate(({ BrowserWindow }, [c, a]) => BrowserWindow.getAllWindows()[0].webContents.send('menu', c, a), [cmd, arg]);
   let failed = null;
   const fail = async (why) => {
     failed = why;
-    try { await win.screenshot({ path: path.join(out, 'monkey-fail.png') }); } catch { /* gone */ }
+    try { await limit(win.screenshot({ path: path.join(out, 'monkey-fail.png') }), 15000, 'screenshot'); } catch { /* gone */ }
   };
 
   try {
@@ -178,7 +183,7 @@ const tracks = [['Monkey A 128', 128, 220, 80], ['Monkey B 132', 132, 196, 70], 
         return { bad, playing: s.isPlaying, t: s.playhead, dur: s.mixDuration, alert: s.alertMessage };
       }, null, 8000).catch(e => ({ bad: [String(e)] }));
       if (st.bad?.length) return `after "${label}": ${st.bad.join('; ')}`;
-      if (st.alert && !/stem|ステム/i.test(st.alert)) { log.push(`  (alert: ${String(st.alert).slice(0, 120)})`); await ev(() => { window.djaw.alertMessage = null; window.djaw.changed(); }); }
+      if (st.alert && !/stem|ステム/i.test(st.alert)) { note(`  (alert: ${String(st.alert).slice(0, 120)})`); await ev(() => { window.djaw.alertMessage = null; window.djaw.changed(); }); }
       // Playing: the playhead moves and sound comes out (every few steps; it takes a second).
       if (st.playing && step % 4 === 0 && st.t < st.dur - 3) {
         const r = await ev(async () => {
@@ -203,30 +208,32 @@ const tracks = [['Monkey A 128', 128, 220, 80], ['Monkey B 132', 132, 196, 70], 
     for (let step = 1; step <= STEPS && !failed; step++) {
       const [label, , args, run] = choose();
       const a = args();
-      log.push(`${step}. ${label} ${JSON.stringify(a)}`);
+      note(`${step}. ${label} ${JSON.stringify(a)}`);
       const t0 = Date.now();
       try {
-        if (run && typeof run === 'object' && run.ui) {
-          if (a.open) await ev(([tab]) => { const s = window.djaw; if (s.clips.length > 1 && (!s.selectedClipID || s.index(s.selectedClipID) == null || s.index(s.selectedClipID) === 0)) s.selectedClipID = s.clips[1].id; s.openPanel(tab); s.changed(); }, [a.open]);
-          await win.waitForTimeout(150);
-          const els = await win.locator(run.ui).all();
-          const vis = [];
-          for (const e of els) { const b = await e.boundingBox().catch(() => null); if (b && b.width > 10 && b.height > 6) vis.push(b); }
-          if (vis.length) {
-            const b = vis[Math.floor(a.x0 * 997) % vis.length];
-            const x = b.x + 3 + a.x0 * (b.width - 6), y = b.y + 2 + a.y0 * (b.height - 4);
-            for (const m of a.mods) await win.keyboard.down(m);
-            await win.mouse.move(x, y); await win.mouse.down();
-            await win.mouse.move(x + a.dx * b.width, y + a.dy * b.height, { steps: 6 });
-            await win.mouse.up();
-            for (const m of a.mods) await win.keyboard.up(m);
-          }
-        } else if (run === 'keys') { await win.mouse.click(700, 120).catch(() => {}); for (const k of a.keys) await win.keyboard.press(k); }
-        else if (run === 'size') await app.evaluate(({ BrowserWindow }, [w, h]) => { const b = BrowserWindow.getAllWindows()[0]; if (b.isFullScreen()) b.setFullScreen(false); b.setSize(w, h); }, [a.w, a.h]);
-        else if (run === 'fullscreen') await app.evaluate(({ BrowserWindow }, on) => BrowserWindow.getAllWindows()[0].setFullScreen(on), a.on);
-        else if (run === 'language') await sendMenu('language', a.lang);
-        else if (run === 'save') { await sendMenu('saveAs'); await until(() => !window.djaw.isDirty || !!window.djaw.alertMessage, 60000); }
-        else if (typeof run === 'function') await ev(run, a, 20000);
+        await limit((async () => {
+          if (run && typeof run === 'object' && run.ui) {
+            if (a.open) await ev(([tab]) => { const s = window.djaw; if (s.clips.length > 1 && (!s.selectedClipID || s.index(s.selectedClipID) == null || s.index(s.selectedClipID) === 0)) s.selectedClipID = s.clips[1].id; s.openPanel(tab); s.changed(); }, [a.open]);
+            await win.waitForTimeout(150);
+            const els = await win.locator(run.ui).all();
+            const vis = [];
+            for (const e of els) { const b = await e.boundingBox().catch(() => null); if (b && b.width > 10 && b.height > 6) vis.push(b); }
+            if (vis.length) {
+              const b = vis[Math.floor(a.x0 * 997) % vis.length];
+              const x = b.x + 3 + a.x0 * (b.width - 6), y = b.y + 2 + a.y0 * (b.height - 4);
+              for (const m of a.mods) await win.keyboard.down(m);
+              await win.mouse.move(x, y); await win.mouse.down();
+              await win.mouse.move(x + a.dx * b.width, y + a.dy * b.height, { steps: 6 });
+              await win.mouse.up();
+              for (const m of a.mods) await win.keyboard.up(m);
+            }
+          } else if (run === 'keys') { await win.mouse.click(700, 120).catch(() => {}); for (const k of a.keys) await win.keyboard.press(k); }
+          else if (run === 'size') await app.evaluate(({ BrowserWindow }, [w, h]) => { const b = BrowserWindow.getAllWindows()[0]; if (b.isFullScreen()) b.setFullScreen(false); b.setSize(w, h); }, [a.w, a.h]);
+          else if (run === 'fullscreen') await app.evaluate(({ BrowserWindow }, on) => BrowserWindow.getAllWindows()[0].setFullScreen(on), a.on);
+          else if (run === 'language') await sendMenu('language', a.lang);
+          else if (run === 'save') { await sendMenu('saveAs'); await until(() => !window.djaw.isDirty || !!window.djaw.alertMessage, 60000); }
+          else if (typeof run === 'function') await ev(run, a, 20000);
+        })(), 60000, label);
       } catch (e) { await fail(`step ${step} "${label}" threw: ${String(e).slice(0, 400)}`); break; }
       const took = Date.now() - t0;
       if (took > 5000 && run !== 'save') { await fail(`step ${step} "${label}" took ${took} ms (stuck?)`); break; }
@@ -244,9 +251,9 @@ const tracks = [['Monkey A 128', 128, 220, 80], ['Monkey B 132', 132, 196, 70], 
     console.log('FAIL', failed);
     console.log('steps:\n' + log.slice(-25).join('\n'));
   } else console.log(`monkey: ${STEPS} steps passed (seed ${SEED})`);
-  fs.writeFileSync(path.join(out, 'monkey-log.txt'), log.join('\n') + '\n' + (failed ? 'FAIL ' + failed : 'ok'));
+  fs.appendFileSync(logFile, failed ? 'FAIL ' + failed + '\n' : 'ok\n');
   try { await ev(() => { window.djaw.isDirty = false; }, null, 3000); } catch { /* gone */ }
-  await app.close().catch(() => {});
+  await limit(app.close(), 20000, 'close').catch(() => { try { app.process().kill('SIGKILL'); } catch { /* gone */ } });
   fs.rmSync(work, { recursive: true, force: true });
   process.exit(failed ? 1 : 0);
 })();
