@@ -328,13 +328,22 @@ export function TempoChangeSection({ clip, index }: { clip: Clip; index: number 
 }
 
 export function DeckTab({ clip, index }: { clip: Clip; index: number }) {
-  const s = useStore();
-  const r = rate(clip, s.masterBPM);
-  const keySug = s.suggestedKeyShift(clip.id);
   return (
     <>
       <GenreSection clip={clip} />
       <AIAnalysisSection clip={clip} />
+      <KeySection clip={clip} index={index} />
+      <TrackTempoSection clip={clip} />
+      <BeatGridSection clip={clip} />
+    </>
+  );
+}
+
+/** Key lock and key shift. */
+export function KeySection({ clip, index }: { clip: Clip; index: number }) {
+  const s = useStore();
+  const keySug = s.suggestedKeyShift(clip.id);
+  return (
       <Section title={L('キー', 'Key')}>
         <label className="check"><input type="checkbox" checked={clip.keyLock ?? true} onChange={e => s.setKeyLock(clip.id, e.target.checked)} /> {L('キーロック（オフにするとテンポに合わせて音程も変わる、レコード風）', 'Key lock (off: pitch follows the tempo, like vinyl)')}</label>
         <Row label={L('キーシフト', 'Key Shift')}>
@@ -345,7 +354,15 @@ export function DeckTab({ clip, index }: { clip: Clip; index: number }) {
           {index > 0 && keySug != null && keySug !== (clip.keyShift ?? 0) && <button className="btn small" onClick={() => s.matchKeyToPrevious(clip.id)}>{L(`前の曲に合わせる（${keySug > 0 ? '+' : ''}${keySug}）`, `Match previous (${keySug > 0 ? '+' : ''}${keySug})`)}</button>}
         </Row>
       </Section>
-      <Section title={L('テンポ', 'Tempo')}>
+  );
+}
+
+/** The track's own BPM (from the analysis), and whether it plays at the mix's tempo. */
+export function TrackTempoSection({ clip }: { clip: Clip }) {
+  const s = useStore();
+  const r = rate(clip, s.masterBPM);
+  return (
+      <Section title={L('この曲の BPM', 'Track BPM')}>
         <Row label="BPM">
           <NumberField value={clip.bpm} min={30} max={300} onCommit={v => s.setClipBPM(clip.id, v)} width={70} />
           <button className="btn small" onClick={() => s.scaleClipBPM(clip.id, 2)}>×2</button>
@@ -356,11 +373,17 @@ export function DeckTab({ clip, index }: { clip: Clip; index: number }) {
         {clip.tempoSync && <Row label={L('再生速度', 'Speed')}><span style={{ color: Math.abs(r - 1) > 0.08 ? 'rgb(255,159,10)' : undefined }}>{Fmt.ratePercent(r)}</span></Row>}
         {clip.tempoSync && Math.abs(r - 1) > 0.08 && <div className="caption warn">⚠ {L('テンポ差が大きいため音質が劣化する場合があります', 'Large tempo change — sound quality may suffer')}</div>}
       </Section>
+  );
+}
+
+/** Where bar 1 is, and the grid's fine-tune. */
+export function BeatGridSection({ clip }: { clip: Clip }) {
+  const s = useStore();
+  return (
       <Section title={L('ビートグリッド', 'Beat Grid')} footer={L('小節番号が曲の展開とずれている時は「1小節目の位置」を1拍ずつ動かします。キックがずれて聞こえる時は微調整を使います。', 'If bar numbers don’t match the song’s phrases, move “Bar 1 Position” one beat at a time. If the kicks sound flammed, use fine-tune.')}>
         <Row label={L('1小節目の位置', 'Bar 1 Position')}><button className="btn small" onClick={() => s.shiftDownbeat(clip.id, -1)}>‹ {L('1拍前へ', '1 beat earlier')}</button><button className="btn small" onClick={() => s.shiftDownbeat(clip.id, 1)}>{L('1拍後ろへ', '1 beat later')} ›</button></Row>
         <Row label={L('グリッド微調整', 'Grid Fine-Tune')}><button className="btn small" onClick={() => s.nudgeGrid(clip.id, -10)}>−10ms</button><button className="btn small" onClick={() => s.nudgeGrid(clip.id, 10)}>+10ms</button><button className="btn small" onClick={() => s.nudgeGrid(clip.id, -1)}>−1ms</button><button className="btn small" onClick={() => s.nudgeGrid(clip.id, 1)}>+1ms</button></Row>
       </Section>
-    </>
   );
 }
 
@@ -611,7 +634,7 @@ export function VariationsSection({ clip, index }: { clip: Clip; index: number }
   );
 }
 
-function GenreSection({ clip }: { clip: Clip }) {
+export function GenreSection({ clip }: { clip: Clip }) {
   const s = useStore();
   const result = s.genreResults.get(clip.url);
   const used = s.genreFor(clip);
@@ -648,7 +671,7 @@ function GenreSection({ clip }: { clip: Clip }) {
   );
 }
 
-function AIAnalysisSection({ clip }: { clip: Clip }) {
+export function AIAnalysisSection({ clip }: { clip: Clip }) {
   const s = useStore();
   const a = s.aiGrid(clip);
   const differs = s.gridDiffersFromAI(clip);

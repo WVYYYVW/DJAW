@@ -226,7 +226,9 @@ export interface Clip {
   layerBar?: number | null;
   /** Which part of a layered track plays (vocals / instrumental need its stems). */
   layerParts?: LayerParts | null;
-  /** Its name card in the video comes in this many beats later (negative: earlier) than the settings say. */
+  /** Where its name card in the video comes in (start / middle / end of the transition into it); null: the setting. */
+  infoAt?: 'start' | 'switch' | 'end' | null;
+  /** …and this many beats later (negative: earlier) than that. */
   infoOffsetBeats?: number | null;
   spinBeats?: number | null;
   fx?: ClipFX[] | null;

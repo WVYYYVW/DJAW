@@ -165,6 +165,7 @@ Windows では WebCodecs（H.264）＋ mp4 マルチプレクサ、または ffm
   - 盛り上がり（`intensity`）は、聞こえている曲すべての区間（つなぎ中は両方）と音の大きさ（`energy`→`loud`）の大きい方。LiveFeatures の基準は 30 秒の 97 パーセンタイル（以前は最大値で、一瞬の大音で 30 秒ほど暗くなっていた）
   - 曲名カードの時刻 `TrackVisual.cardAt`：設定 `TrackInfoSettings.at`（start/switch/end）＋曲ごとの `Clip.infoOffsetBeats`（「曲」タブ `TrackCardTiming`）。カードは cardAt で選ぶ（main と別）
 - 0.4.6（2026-11-29）：映像の 2 色は `trackColours`（1 色目＝ジャケットの主な色、2 色目はジャケットの 2 色目が色相で 0.22 以上離れているときだけ、近ければ 1 色目から ±0.42。彩度は 0.8 以上。灰色のジャケットは曲の色）。テスト `tests/visuals.test.ts`。背景のジャケットの光は弱めた
+- 0.4.7（2026-11-29）：「曲」タブは見出し付きのグループ（`Panel.tsx` の `PanelGroup`、`.panel-groups`／`.pgroup-body` は等幅のグリッド）。DeckTab は `KeySection`・`TrackTempoSection`・`BeatGridSection` に分割。曲名カードは曲ごとに `Clip.infoAt`（null＝全体の設定）＋`infoOffsetBeats`、時刻は `store.cardTiming(id)`（`store/video.ts` の `cardTimes`、trackTimeline も同じ計算）。帯 `CardTimingStrip`（`TrackInfoOptions.tsx`）でドラッグ
 - リリースの前に E2E を Mac・Windows で通すこと（Linux のクラウドだけの確認で Mac 版が壊れていた前例あり）
 - まだ Windows 実機で確認していないもの：AAC（Media Foundation）での M4A／映像書き出し、映像プレビューの別ウィンドウ、iTunes XML の実データ
 

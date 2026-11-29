@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { ipcRenderer } from 'electron';
 import { L } from '../../core/i18n';
 import { Automation } from '../../core/automation';
-import { ClipPalette, clipEnd } from '../../core/models';
+import { Clip, ClipPalette, clipEnd } from '../../core/models';
 import { TrackVisual, VisualStyle, artworkPalette, visualSections } from '../../core/visuals';
 import type { TrackVisualMessage } from '../../core/render/video';
 import { Jobs } from '../services/jobs';
@@ -29,6 +29,11 @@ declare module './store' {
     startVideoExport(): Promise<void>;
     /** Where each track comes in, takes over and ends (real seconds), its colour and structure, without artwork. */
     trackTimeline(): Omit<TrackVisual, 'artwork' | 'palette'>[];
+    /**
+     * Where a track's name card comes in, in mix time (timeline seconds): the start, middle (switch) and end of the
+     * transition into it, the point its setting picks, and that moved by its own offset. Null if not in the mix.
+     */
+    cardTiming(id: string): CardTimes | null;
     /** Tracks as the visuals see them, for the live preview (artwork from the cache; may still be loading). */
     previewTrackVisuals(): TrackVisual[];
   }
@@ -46,21 +51,42 @@ P.loadGPUStatus = async function () {
 P.trackTimeline = function () {
   const tempo = this.tempoMap, master = this.masterBPM;
   const all = this.playableClips();
-  const at = this.visualInfo.at ?? 'switch';
+  const global = this.visualInfo.at ?? 'switch';
   return all.map((c, i) => {
     const start = tempo.real(c.start);
     const sw = Automation.switchTime(all, i, master);
     const landing = tempo.real(sw);
     const end = clipEnd(c, master);
-    // The name card: at the start, the middle (switch) or the end of the transition into it, moved by its own offset.
-    const base = i === 0 ? c.start : at === 'start' ? c.start : at === 'end' ? Math.min(clipEnd(all[i - 1], master), end) : sw;
-    const card = Math.min(end, Math.max(c.start, base + (c.infoOffsetBeats ?? 0) * 60 / master));
+    const card = cardTimes(all, i, master, global).card;
     return {
       title: c.title, artist: c.artist, hue: ClipPalette.hue(c.colorIndex),
       start, landing: Math.max(start, landing), end: tempo.real(end), cardAt: tempo.real(card),
       sections: visualSections(c, this.structures.get(c.url), master, tempo),
     };
   });
+};
+
+export interface CardTimes { start: number; switchAt: number; end: number; base: number; card: number; trackEnd: number }
+
+/** The name card's times for track i of the mix (see cardTiming). */
+export function cardTimes(all: Clip[], i: number, master: number, global: 'start' | 'switch' | 'end'): CardTimes {
+  const c = all[i];
+  const trackEnd = clipEnd(c, master);
+  const start = c.start;
+  const switchAt = Math.max(start, Automation.switchTime(all, i, master));
+  const end = i === 0 ? start : Math.max(start, Math.min(clipEnd(all[i - 1], master), trackEnd));
+  // At the start, the middle (switch) or the end of the transition into it (the track's own choice, else the
+  // setting), moved by its own offset.
+  const at = c.infoAt ?? global;
+  const base = i === 0 ? start : at === 'start' ? start : at === 'end' ? end : switchAt;
+  const card = Math.min(trackEnd, Math.max(start, base + (c.infoOffsetBeats ?? 0) * 60 / master));
+  return { start, switchAt, end, base, card, trackEnd };
+}
+
+P.cardTiming = function (id) {
+  const all = this.playableClips();
+  const i = all.findIndex(c => c.id === id);
+  return i < 0 ? null : cardTimes(all, i, this.masterBPM, this.visualInfo.at ?? 'switch');
 };
 
 P.previewTrackVisuals = function () {

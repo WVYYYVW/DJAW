@@ -1399,8 +1399,13 @@ export class MixStore {
 
   setLoudnessMode(m: LoudnessMode) { this.loudnessMode = m; this.markDirty(); this.applyLoudness(); this.changed(); }
   /** Moves a track's name card in the video (beats; 0 = where the settings put it). */
-  setInfoOffset(id: string, beats: number) {
-    this.updateClip(id, true, c => { c.infoOffsetBeats = Math.round(beats * 4) / 4 || null; });
+  setInfoOffset(id: string, beats: number, undoable = true) {
+    this.updateClip(id, undoable, c => { c.infoOffsetBeats = Math.round(beats * 4) / 4 || null; });
+  }
+
+  /** Where a track's name card comes in (null: as in the settings). */
+  setInfoAt(id: string, at: 'start' | 'switch' | 'end' | null) {
+    this.updateClip(id, true, c => { c.infoAt = at; });
   }
 
   setDefaultLoudness(m: LoudnessMode) { this.defaultLoudness = m; this.saveSettings(); this.changed(); }
@@ -1579,7 +1584,7 @@ export class MixStore {
   }
 
   private mixSignature() {
-    return JSON.stringify([this.masterBPM, this.gridOffset, this.stemSignature(), this.samplerKey(), this.playableClips().map(c => this.pcmPaths.has(c.url)), this.playableClips().map(c => ({ ...c, takes: null, colorIndex: 0, cues: null, cueDone: null, transitionDone: null, autoNote: null, title: null, artist: null, infoOffsetBeats: null }))]);
+    return JSON.stringify([this.masterBPM, this.gridOffset, this.stemSignature(), this.samplerKey(), this.playableClips().map(c => this.pcmPaths.has(c.url)), this.playableClips().map(c => ({ ...c, takes: null, colorIndex: 0, cues: null, cueDone: null, transitionDone: null, autoNote: null, title: null, artist: null, infoOffsetBeats: null, infoAt: null }))]);
   }
 
   private setRendering(sig: string | null) {

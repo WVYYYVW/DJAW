@@ -14,6 +14,7 @@ import { showContextMenu } from './ContextMenu';
 import {
   DeckTab, FXTab, LibraryInspector, MixerTab, MixInspector, MultiLibraryInspector, Section, StructureSummary, TakesSection,
   TempoChangeSection, TransitionSection, VariationsSection, LayerInspector,
+  AIAnalysisSection, BeatGridSection, GenreSection, KeySection, TrackTempoSection,
 } from './Inspector';
 import { TransitionEditor } from './TransitionEditor';
 import { CueEditor } from './CueEditor';
@@ -61,6 +62,16 @@ function ClipBadge() {
   );
 }
 
+/** A heading and its sections, laid out in a grid of equal columns. */
+function PanelGroup({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="pgroup">
+      <h3 className="pgroup-title">{title}</h3>
+      <div className="pgroup-body">{children}</div>
+    </section>
+  );
+}
+
 function TrackTab() {
   const s = useStore();
   if (s.librarySelection.size > 1) return <MultiLibraryInspector />;
@@ -68,13 +79,26 @@ function TrackTab() {
   const i = id ? s.index(id) : null;
   if (id && i != null) {
     const clip = s.clips[i];
+    // Grouped by what they are for, each group under its heading (left to right, then down).
     return (
-      <div className="panel-columns">
-        <Section title={L('曲の構成', 'Structure')}><StructureSummary clip={clip} />{!s.structures.get(clip.url) && <div className="caption">{L('解析中…', 'Analysing…')}</div>}</Section>
-        <MixerTab clip={clip} index={i} />
-        <DeckTab clip={clip} index={i} />
-        <TempoChangeSection clip={clip} index={i} />
-        <Section title={L('映像の曲名カード', 'Name card in the video')}><TrackCardTiming clip={clip} /></Section>
+      <div className="panel-groups">
+        <PanelGroup title={L('音（音量・EQ・キー）', 'Sound (level, EQ, key)')}>
+          <MixerTab clip={clip} index={i} />
+          <KeySection clip={clip} index={i} />
+        </PanelGroup>
+        <PanelGroup title={L('テンポとビート', 'Tempo and beats')}>
+          <TrackTempoSection clip={clip} />
+          <BeatGridSection clip={clip} />
+          <TempoChangeSection clip={clip} index={i} />
+        </PanelGroup>
+        <PanelGroup title={L('曲の解析', 'Analysis')}>
+          <Section title={L('曲の構成', 'Structure')}><StructureSummary clip={clip} />{!s.structures.get(clip.url) && <div className="caption">{L('解析中…', 'Analysing…')}</div>}</Section>
+          <GenreSection clip={clip} />
+          <AIAnalysisSection clip={clip} />
+        </PanelGroup>
+        <PanelGroup title={L('映像', 'Video')}>
+          <Section title={L('映像の曲名カード', 'Name card in the video')}><TrackCardTiming clip={clip} /></Section>
+        </PanelGroup>
       </div>
     );
   }
@@ -107,6 +131,7 @@ function TransitionTab() {
         <TakesSection clip={clip} />
         <VariationsSection clip={clip} index={i} />
         <TempoChangeSection clip={clip} index={i} />
+        <Section title={L('映像の曲名カード', 'Name card in the video')}><TrackCardTiming clip={clip} /></Section>
         <div className="trans-nav">
           <button className="btn small" disabled={i <= 1} onClick={() => { s.selectedClipID = s.clips[i - 1].id; s.requestScroll(s.clips[i - 1].start); s.changed(); }}>‹ {L('前のつなぎ', 'Previous')}</button>
           <button className="btn small" disabled={!next} onClick={() => { if (next) { s.selectedClipID = next.id; s.requestScroll(next.start); s.changed(); } }}>{L('次のつなぎ', 'Next')} ›</button>

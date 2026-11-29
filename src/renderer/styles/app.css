@@ -704,6 +704,12 @@ select option { background: #26282d; color: var(--text); }
 
 /* FX tab: the track's waveform and one lane per effect, across the whole panel. */
 .panel-columns > .span-all { column-span: all; }
+/* Track tab: groups with a heading; inside, a grid of equal columns (read left to right, then down). */
+.panel-body:has(> .panel-groups) { display: block; overflow-x: hidden; overflow-y: auto; }
+.panel-groups { display: flex; flex-direction: column; gap: 14px; padding: 10px 12px 12px; }
+.pgroup-title { margin: 0 0 8px; padding-bottom: 4px; font-size: 12px; font-weight: 700; color: var(--text, #ddd); border-bottom: 1px solid var(--line); letter-spacing: 0.02em; }
+.pgroup-body { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 10px; align-items: start; }
+.pgroup-body > * { min-width: 0; }
 .fx-wave { position: relative; width: 100%; background: rgba(255,255,255,0.025); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; touch-action: none; }
 .fx-wave canvas { display: block; width: 100%; }
 
@@ -775,3 +781,8 @@ button.update-chip.failed { background: rgba(255,110,90,0.18); color: #ffb3a6; }
 .side-head .link.icon:not(.on)[title*="📌"] { opacity: 0.6; }
 .te-toolbar .grid-select select { max-width: 140px; }
 .iheader > :first-child { flex: none; }
+
+/* Name card timing strip (Track tab). */
+.card-strip { width: 100%; border-radius: 6px; overflow: hidden; border: 1px solid var(--line); margin-bottom: 4px; }
+.pgroup-body > .isection:has(.card-strip) { grid-column: 1 / -1; }
+.pgroup-body > .isection:has(.card-strip) .card-strip { max-width: 900px; }

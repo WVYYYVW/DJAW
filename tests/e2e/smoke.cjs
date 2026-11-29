@@ -598,11 +598,15 @@ const check = (name, ok, detail) => { results.push({ name, ok: !!ok, detail }); 
       s.visualInfo = { ...saved, at: 'switch' }; const atSwitch = at(), landing = s.trackTimeline()[k].landing;
       s.setInfoOffset(c.id, 4); const moved = at() - atSwitch;
       s.undo(); const back = at();
+      // The track's own choice beats the setting (and is shown the same in the Track tab's strip).
+      s.setInfoAt(c.id, 'start'); const own = at(), strip = s.cardTiming(c.id);
+      s.undo();
       s.visualInfo = saved; s.changed();
-      return { atStart, start, atSwitch, landing, moved, expected: s.tempoMap.real(s.tempoMap.referenceAtReal(atSwitch) + 4 * beat) - atSwitch, back };
+      return { atStart, start, atSwitch, landing, moved, expected: s.tempoMap.real(s.tempoMap.referenceAtReal(atSwitch) + 4 * beat) - atSwitch, back,
+        own, ownOk: Math.abs(own - start) < 0.01 && Math.abs(s.tempoMap.real(strip.card) - own) < 0.01 };
     });
     check('track card timing: setting and per-track offset', Math.abs(cardTiming.atStart - cardTiming.start) < 0.01 && Math.abs(cardTiming.atSwitch - cardTiming.landing) < 0.01
-      && Math.abs(cardTiming.moved - cardTiming.expected) < 0.01 && cardTiming.moved > 0.5 && Math.abs(cardTiming.back - cardTiming.atSwitch) < 0.01, cardTiming);
+      && Math.abs(cardTiming.moved - cardTiming.expected) < 0.01 && cardTiming.moved > 0.5 && Math.abs(cardTiming.back - cardTiming.atSwitch) < 0.01 && cardTiming.ownOk, cardTiming);
 
     // Export a WAV (the save dialog answers with a temp path).
     const wav = path.join(work, 'export.wav');
