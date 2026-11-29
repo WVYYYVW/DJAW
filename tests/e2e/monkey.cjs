@@ -43,13 +43,16 @@ const tracks = [['Monkey A 128', 128, 220, 80], ['Monkey B 132', 132, 196, 70], 
   .map(([n, bpm, f, s]) => { const p = path.join(work, n + '.wav'); writeWav(p, s, bpm, f); return p; });
 
 (async () => {
-  const env = { ...process.env, DJAW_MUTE: '1', DJAW_USER_DATA: path.join(work, 'userdata') };
+  const env = { ...process.env, DJAW_MUTE: '1', DJAW_USER_DATA: path.join(work, 'userdata'), ELECTRON_ENABLE_LOGGING: '1' };
   const launch = target === 'dev'
     ? { executablePath: require(path.join(root, 'node_modules', 'electron')), args: [root], cwd: root, env }
     : { executablePath: target, args: [], env };
   if (process.platform === 'linux') launch.args.unshift('--no-sandbox');
   const app = await _electron.launch({ ...launch, timeout: 120000 });
   const win = await app.firstWindow();
+  // The main process's own reports (why a renderer went away).
+  const mainLog = [];
+  for (const st of [app.process().stdout, app.process().stderr]) st?.on('data', d => { for (const l of String(d).split(/\r?\n/)) if (/\[DJAW\]|gone|crash|killed|OOM|out of memory/i.test(l)) { mainLog.push(l.slice(0, 300)); if (mainLog.length > 30) mainLog.shift(); } });
   const problems = [];
   // Errors from the page. (A preview window opened by window.open is a separate page: its errors count too.)
   const recent = [];
@@ -90,7 +93,7 @@ const tracks = [['Monkey A 128', 128, 220, 80], ['Monkey B 132', 132, 196, 70], 
 
     // The operations. Each gets the random numbers it needs from here, so a seed replays the same run.
     const L = (() => {
-      const styles = ['crossfade', 'bassSwap', 'filterOut', 'echoOut', 'cut', 'brake', 'backspin', 'custom'];
+      const styles = ['crossfade', 'bassSwap', 'filter', 'echoOut', 'cut', 'brake', 'backspin', 'custom'];
       const laneKeys = ['inVolume', 'outVolume', 'inLow', 'outLow', 'inMid', 'inHigh', 'outHigh', 'inFilter', 'outEcho', 'inVocal', 'outVocal', 'inInstrumental', 'outInstrumental', 'inDrums', 'outBass'];
       const tabs = ['overview', 'mix', 'track', 'transition', 'cue', 'loop', 'fx', 'sampler', 'deck'];
       const fx = ['lowPass', 'highPass', 'echo', 'reverb', 'flanger', 'phaser', 'gate', 'crush', 'roll'];
@@ -147,7 +150,9 @@ const tracks = [['Monkey A 128', 128, 220, 80], ['Monkey B 132', 132, 196, 70], 
         ['name card', 2, () => ({ k: rnd(), off: int(-8, 8), at: pick([null, 'start', 'switch', 'end']) }), ({ k, off, at }) => { const s = window.djaw; const c = s.clips[Math.floor(k * s.clips.length)]; if (c) { s.setInfoOffset(c.id, off); s.setInfoAt(c.id, at); } }],
         ['sampler hit', 2, () => ({ beat: int(0, 200), pad: int(0, 7) }), ({ beat, pad }) => { const s = window.djaw; if (!s.samples?.length) s.loadStandardKit(); const smp = s.samples?.[pad % Math.max(1, s.samples.length)]; if (smp) s.placeHit(smp.id, beat); }],
         ['simplify / auto transition', 1, () => ({ k: rnd(), auto: rnd() < 0.5 }), ({ k, auto }) => { const s = window.djaw; if (s.clips.length < 2) return; const c = s.clips[1 + Math.floor(k * (s.clips.length - 1))]; auto ? s.autoMixTransition(c.id) : s.simplifyTransition(c.id); }],
-        ['visuals preview', 1, () => ({}), () => { const s = window.djaw; s.showVisualPreview = !s.showVisualPreview; s.changed(); }],
+        // Playwright attaching to a newly opened window can itself take the renderer down (abnormal-exit, never without
+        // Playwright: tests/e2e/preview-stress.cjs opens it over plain CDP, with edits while it is open). Off unless asked.
+        ['visuals preview', process.env.MONKEY_PREVIEW ? 1 : 0, () => ({}), () => { const s = window.djaw; s.showVisualPreview = !s.showVisualPreview; s.changed(); }],
         ['visual style', 1, () => ({ st: pick(['auto', 'pulse', 'tunnel', 'lasers', 'spectrum']) }), ({ st }) => { window.djaw.visualStyle = st; window.djaw.changed(); }],
         ['scrub', 2, () => ({ a: rnd(), b: rnd() }), ({ a, b }) => { const s = window.djaw; const d = Math.max(1, s.mixDuration - 1); s.beginScrub(); s.scrub(a * d); s.scrub(b * d); s.endScrub(b * d); }],
         ['zoom', 1, () => ({ f: pick([0.5, 0.8, 1.25, 2]) }), ({ f }) => window.djaw.zoom(f)],
@@ -261,6 +266,7 @@ const tracks = [['Monkey A 128', 128, 220, 80], ['Monkey B 132', 132, 196, 70], 
     console.log('FAIL', failed);
     console.log('steps:\n' + log.slice(-25).join('\n'));
     console.log('last console messages:\n' + recent.join('\n'));
+    console.log('main process:\n' + mainLog.join('\n'));
   } else console.log(`monkey: ${STEPS} steps passed (seed ${SEED})`);
   fs.appendFileSync(logFile, failed ? 'FAIL ' + failed + '\n' : 'ok\n');
   try { await ev(() => { window.djaw.isDirty = false; }, null, 3000); } catch { /* gone */ }

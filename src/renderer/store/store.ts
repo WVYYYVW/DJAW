@@ -8,7 +8,7 @@ import { L } from '../../core/i18n';
 import { LibraryFolder,
   Clip, ClipFX, ClipEdit, CustomTransition, FXKind, Grid, LoudnessMode, loudnessModes, Mathx, ProjectFile, SnapUnit, Snap, Style,
   Take, TransitionLanes, TransitionPreset, TransitionShape, TransitionStyle, TransitionTake, Waveform, EQBand,
-  barAtSource, barLabel, barSource, clipEnd, clipLength, effectiveLanes, keepsLanding, landingBar, lastBar,
+  barAtSource, barLabel, barSource, clipEnd, transitionStyles, clipLength, effectiveLanes, keepsLanding, landingBar, lastBar,
   lastSoundTime, newClip, projectFormatID, projectVersion, resetToWholeTrack, sourceTimeAtBar, sourceTimeAtTimeline,
   timelineTimeOfBar, transitionPresets, transitionShape, uuid, Lanes, semitoneShift, Loudness, TempoStart, } from '../../core/models';
 import { FX, OutroFX, TempoMap, outro } from '../../core/tempo';
@@ -1157,7 +1157,7 @@ export class MixStore {
 
   private applyTransition(id: string, style: TransitionStyle, bars: number, lanes?: TransitionLanes | null) {
     const i = this.index(id);
-    if (i == null || i <= 0) return;
+    if (i == null || i <= 0 || !transitionStyles.includes(style) || !Number.isFinite(bars)) return;
     this.pushUndo();
     this.makeRoom(i, bars);
     const prev = this.clips[i - 1];

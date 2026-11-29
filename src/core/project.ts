@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { Clip, MediaEntry, ProjectFile } from './models';
+import { Clip, MediaEntry, ProjectFile, transitionStyles } from './models';
 import { L } from './i18n';
 
 export const MAGIC = Buffer.from('DJAWPACK', 'utf8');
@@ -47,7 +47,9 @@ export function readProject(file: string): OpenedProject {
 
 function parse(json: string): ProjectFile {
   const f = JSON.parse(json) as ProjectFile;
-  const fix = (c: Clip) => { c.url = urlToPath(c.url); return c; };
+  // A transition style this version does not know (a newer or a damaged file) plays as a crossfade instead of
+  // breaking everything that draws or plays the mix.
+  const fix = (c: Clip) => { c.url = urlToPath(c.url); if (!transitionStyles.includes(c.transition)) c.transition = 'crossfade'; return c; };
   f.clips = (f.clips ?? []).map(fix);
   f.library = (f.library ?? []).map(fix);
   if (f.layers) f.layers = f.layers.map(fix);

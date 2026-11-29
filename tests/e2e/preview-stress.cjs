@@ -98,7 +98,17 @@ const out = (...a) => { const l = a.join(' '); log.push(l); console.log(l); };
     for (let r = 1; r <= rounds && ok; r++) {
       const playing = r % 2 === 0;
       await ev(`(async () => { const s = window.djaw; if (${playing}) { s.seek(s.clips[1].start + 3); await s.play(); } s.showVisualPreview = true; s.changed(); return true; })()`);
-      await sleep(1500 + (r % 3) * 400);
+      await sleep(800);
+      // Edits while it is open (the preview rebuilds its painter when tracks, styles or settings change).
+      await ev(`(() => { const s = window.djaw, k = ${r};
+        const c = s.clips[1 + (k % (s.clips.length - 1))];
+        const styles = ['crossfade', 'bassSwap', 'filter', 'echoOut', 'cut', 'brake', 'backspin'];
+        s.setTransitionStyle(c.id, styles[k % styles.length]);
+        s.visualStyle = ['auto', 'pulse', 'tunnel', 'lasers', 'spectrum'][k % 5];
+        s.visualInfo = { ...s.visualInfo, style: ['card', 'text', 'center', 'caption'][k % 4], at: ['start', 'switch', 'end'][k % 3] };
+        s.setInfoOffset(c.id, (k % 5) - 2);
+        s.seek((k * 7.3) % Math.max(1, s.mixDuration - 2)); s.changed(); return true; })()`);
+      await sleep(700 + (r % 3) * 400);
       await ev(`(() => { const s = window.djaw; s.showVisualPreview = false; s.changed(); s.pause(); return true; })()`);
       await sleep(600);
       const alive = await ev('1 + 1', 5000).catch(e => String(e));
