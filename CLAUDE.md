@@ -156,6 +156,10 @@ Windows では WebCodecs（H.264）＋ mp4 マルチプレクサ、または ffm
   - 映像の曲名カード（`visuals.ts` の `trackInfo`）：曲名・アーティストは 1 行（`fitLine` で縮め、入らなければ `scrollLine` で横に流す。時間はカードが出てからの秒数で決まるので書き出しとプレビューで同じ。端のフェードはグラデーションの塗りで＝下の絵を消さない）。形式・長さ・後の字幕は `TrackInfoSettings`（`store.visualInfo`、設定に保存、`VisualOptions.trackInfo`）、画面は `components/TrackInfoOptions.tsx`（書き出し画面と映像プレビューで共有）
   - 映像と音のずれ：AAC のエンコーダは先頭に無音（プライミング、Mac で 2112 サンプル）を付けるが mp4-muxer は edit list を書かない → 音が映像より約 44 ms 遅れていた。`core/render/mp4edit.ts`：`encoderDelay`（そのパソコンのエンコーダでクリックをエンコード→デコードして遅れを測る。Opus は pre-skip がヘッダにあり 0）と `addAudioEditList`（書き終えた mp4 の moov の音声 trak に edts/elst を挿入）。Mp4Writer.close の後に適用（M4A も）。確認：`tests/mp4edit.test.ts`（ffmpeg の AAC で）、`tests/e2e/av-sync.cjs`（WAV と MP4／M4A の音の位置を ffmpeg で相互相関、2 ms 以内。E2E で ffmpeg を入れて実行）
   - 映像プレビューは、表示されるまでの 1 リフレッシュ分先の瞬間を、最も近い 30fps のコマで描く（`VisualPreview.tsx`。以前は切り捨て＋31fps 間引きで 1〜2 コマ遅れ）
+- 0.4.4（2026-11-29）：
+  - つなぎエディタのレーン高さ（`TransitionEditor.tsx` の overhead 測定）が、スクロールバーやステム状況の折り返しで行ったり来たりし React #185（更新の無限ループ）で画面が止まっていた。同じ大きさでは数回で打ち切り（`settle`）、`.te-lanes` に `scrollbar-gutter: stable`
+  - ステムの音量は読み込む時点で掛かる（`Voice.read`）ので、伸縮の先読み（`seekLength`＝入力＋出力の遅れ、約 120 ms）の分だけ先の時刻の Automation で決める（`Voice.stemLead`）。声部を作るときも始まりの値で（途中から再生したときの約 0.1 秒の漏れ）。テスト：`render.test.ts`（段差の位置 10 ms 以内、途中からの再生）、smoke の「stem lanes change the sound」（つなぎの途中から再生してタップで測る）
+  - `player.update` が layers を送っておらず、重ねる曲があると編集のたびに再生をやり直していた
 - リリースの前に E2E を Mac・Windows で通すこと（Linux のクラウドだけの確認で Mac 版が壊れていた前例あり）
 - まだ Windows 実機で確認していないもの：AAC（Media Foundation）での M4A／映像書き出し、映像プレビューの別ウィンドウ、iTunes XML の実データ
 
