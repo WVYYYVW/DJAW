@@ -412,6 +412,18 @@ export function sourceAtElapsed(e: number, segs: PlaySegment[], trimStart: numbe
 export const clipLength = (c: Clip, master: number) => playedSource(c) / rate(c, master);
 export const clipEnd = (c: Clip, master: number) => c.start + clipLength(c, master);
 
+/**
+ * Timeline time where the transition into a track starts: where its mix-in bar falls. Usually its start; later than
+ * that only when the mix-in bar is before the audio begins (e.g. bar −1 of a track whose first beat is at 0.5 s) —
+ * the track then starts with its audio, but the transition (and its lanes, bars and switch point) still counts from
+ * the bar, so what is drawn is what is heard.
+ */
+export function transitionStart(c: Clip, master: number): number {
+  const sourceIn = sourceTimeAtBar(c, c.mixInBar) + (c.inNudge ?? 0);
+  const missing = c.trimStart - sourceIn;
+  return missing > 1e-6 ? c.start - missing / rate(c, master) : c.start;
+}
+
 /** Fast timeline → source mapping for drawing (segments computed once). */
 export function sourceMapper(c: Clip, master: number): (t: number) => number {
   const r = rate(c, master);

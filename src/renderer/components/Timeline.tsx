@@ -6,8 +6,7 @@ import { L } from '../../core/i18n';
 import {
   Clip, FXKind, Mathx, Style, barAtSource, barLabel, barSource, clipEnd, clipLength, cueList, downbeatPhase,
   hasEdits, landingBar, lastBar, playSegments, rate, sourceMapper, sourceTimeAtBar, timelineTimeOfBar,
-  timelineTimeOfSource, transitionStyles, Edit, mixOutTime,
-} from '../../core/models';
+  timelineTimeOfSource, transitionStyles, Edit, mixOutTime, transitionStart } from '../../core/models';
 import { FX, fxKinds, outro, TempoMap } from '../../core/tempo';
 import { Automation } from '../../core/automation';
 import { Structure } from '../../core/analysis/structure';
@@ -763,7 +762,7 @@ class TimelineView {
     store.clips.forEach((cur, i) => {
       if (i === 0) return;
       const prev = store.clips[i - 1];
-      const start = cur.start, end = Math.min(clipEnd(prev, master), clipEnd(cur, master));
+      const start = transitionStart(cur, master), end = Math.min(clipEnd(prev, master), clipEnd(cur, master));
       if (end - start <= 0.005) return;
       const xa = this.x(start), xb = this.x(end);
       if (xb < area.x - 200 || xa > area.x + area.w + 200) return;

@@ -3,8 +3,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { L } from '../../core/i18n';
 import {
-  AutoPoint, AutoPt, Clip, Lane, LaneKind, Lanes, Shape, TransitionLanes, clipEnd, effectiveLanes, pt, sourceMapper, transitionPresets,
-} from '../../core/models';
+  AutoPoint, AutoPt, Clip, Lane, LaneKind, Lanes, Shape, TransitionLanes, clipEnd, effectiveLanes, pt, sourceMapper, transitionPresets, transitionStart } from '../../core/models';
 import { stemPeaks, stemPeaksVersion } from '../services/stemPeaks';
 import { useStore, usePlayhead, useSize } from '../hooks';
 import { store } from '../store/store';
@@ -374,7 +373,9 @@ export function TransitionEditor({ id }: { id: string }) {
   const prev = s.clips[i - 1], clip = s.clips[i];
   const lanes = effectiveLanes(clip);
   const totalBeats = Math.max(1, clip.transitionBars * 4);
-  const range: [number, number] = [clip.start, Math.max(clip.start + 0.001, Math.min(clipEnd(prev, s.masterBPM), clipEnd(clip, s.masterBPM)))];
+  // From the mix-in bar (where the lanes start, even if the track's audio begins a little later) to the end of the overlap.
+  const ts = transitionStart(clip, s.masterBPM);
+  const range: [number, number] = [ts, Math.max(ts + 0.001, Math.min(clipEnd(prev, s.masterBPM), clipEnd(clip, s.masterBPM)))];
   const kinds = page === 1 ? Lane.effects : page === 2 ? Lane.stems : Lane.mixer;
   const scale = laneScale(kinds);
   const laneHeight = (kind: string) => Math.floor(baseHeight(kind) * scale);

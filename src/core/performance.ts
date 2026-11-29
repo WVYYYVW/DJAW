@@ -2,7 +2,7 @@
 // decks and a mixer, and the track list (for SoundCloud descriptions and the like).
 import { L } from './i18n';
 import { Automation, Curve } from './automation';
-import { Clip, Edit, Style, barAtSource, barAtTimeline, clipEnd, keepsKey, playSegments, sourceTimeAtBar, timelineTimeOfBar, timelineTimeOfSource } from './models';
+import { Clip, Edit, Style, barAtSource, barAtTimeline, clipEnd, keepsKey, playSegments, sourceTimeAtBar, timelineTimeOfBar, timelineTimeOfSource, transitionStart } from './models';
 import { FX, TempoMap, tempoRampBars, tempoStartBars } from './tempo';
 
 export interface GuideStep { time: number; position: string; deck: string | null; text: string; isPrep?: boolean }
@@ -186,7 +186,9 @@ function transitionSteps(i: number, clips: Clip[], master: number, tempo: TempoM
   const c = clips[i], prev = clips[i - 1];
   const dIn = deck(i), dOut = deck(i - 1);
   const start = c.start;
-  const len = Math.min(end(prev, master), end(c, master)) - start;
+  // The lanes count from the mix-in bar (see transitionStart), which can be a little before the track's audio.
+  const ts = transitionStart(c, master);
+  const len = Math.min(end(prev, master), end(c, master)) - ts;
   const at = (t: number) => `${pos(prev, dOut, t, master)} / ${pos(c, dIn, t, master)}`;
   const steps: GuideStep[] = [];
   const style = c.transition;
@@ -219,7 +221,7 @@ function transitionSteps(i: number, clips: Clip[], master: number, tempo: TempoM
     }
     default:
       steps.push({ time: tempo.real(start), position: at(start), deck: dIn, text: L(`デッキ${dIn} PLAY（${dOut} の ${BB(barAtTimeline(prev, start, master))} ぴったりで）`, `Deck ${dIn} PLAY (exactly on ${dOut} ${BB(barAtTimeline(prev, start, master))})`) });
-      if (len > 0.001) steps.push(...curveSteps(c, prev, dIn, dOut, start, len, master, tempo));
+      if (len > 0.001) steps.push(...curveSteps(c, prev, dIn, dOut, ts, len, master, tempo));
   }
   if (c.tempo != null) {
     const target = c.tempo;

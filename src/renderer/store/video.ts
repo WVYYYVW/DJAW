@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { ipcRenderer } from 'electron';
 import { L } from '../../core/i18n';
 import { Automation } from '../../core/automation';
-import { Clip, ClipPalette, clipEnd } from '../../core/models';
+import { Clip, ClipPalette, clipEnd, transitionStart } from '../../core/models';
 import { TrackVisual, VisualStyle, artworkPalette, visualSections } from '../../core/visuals';
 import type { TrackVisualMessage } from '../../core/render/video';
 import { Jobs } from '../services/jobs';
@@ -72,7 +72,7 @@ export interface CardTimes { start: number; switchAt: number; end: number; base:
 export function cardTimes(all: Clip[], i: number, master: number, global: 'start' | 'switch' | 'end'): CardTimes {
   const c = all[i];
   const trackEnd = clipEnd(c, master);
-  const start = c.start;
+  const start = i === 0 ? c.start : transitionStart(c, master);
   const switchAt = Math.max(start, Automation.switchTime(all, i, master));
   const end = i === 0 ? start : Math.max(start, Math.min(clipEnd(all[i - 1], master), trackEnd));
   // At the start, the middle (switch) or the end of the transition into it (the track's own choice, else the

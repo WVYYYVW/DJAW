@@ -2,7 +2,7 @@
 // incoming track stays silent for the first 8 (and the outgoing one plays untouched) sounds exactly like an
 // 8-bar transition. Finds the bars where something actually changes and, when asked, rewrites the transition
 // to just those bars — same audio, shorter. Never done automatically.
-import { AutoPoint, AutoPt, Clip, Lane, LaneKind, Lanes, TransitionLanes, clipEnd, effectiveLanes, pt } from '../../core/models';
+import { AutoPoint, AutoPt, Clip, Lane, LaneKind, Lanes, TransitionLanes, clipEnd, effectiveLanes, pt, transitionStart } from '../../core/models';
 import { Automation } from '../../core/automation';
 import { tempoRampBars } from '../../core/tempo';
 import { MixStore } from './store';
@@ -26,7 +26,7 @@ P.simplification = function (i) {
   if (i <= 0 || i >= this.clips.length) return null;
   const c = this.clips[i], prev = this.clips[i - 1];
   if (!['crossfade', 'bassSwap', 'filter', 'custom'].includes(c.transition) || !c.tempoSync || !prev.tempoSync) return null;
-  const overlapBars = (Math.min(clipEnd(prev, this.masterBPM), clipEnd(c, this.masterBPM)) - c.start) / this.barLength;
+  const overlapBars = (Math.min(clipEnd(prev, this.masterBPM), clipEnd(c, this.masterBPM)) - transitionStart(c, this.masterBPM)) / this.barLength;
   const len = c.transitionBars;
   if (len < 2 || overlapBars <= len - 0.01) return null;
   const unit = len >= 4 ? 1 : 0.25;

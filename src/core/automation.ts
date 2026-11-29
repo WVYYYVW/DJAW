@@ -2,7 +2,7 @@
 // Shared by the preview, the export and the drawings, so all of them agree.
 import {
   BandSwap, Clip, Curve as CurveFn, Lanes, Mathx, TransitionLanes, TransitionShape, TransitionStyle,
-  barAtTimeline, clipEnd, transitionShape,
+  barAtTimeline, clipEnd, transitionShape, transitionStart,
 } from './models';
 import { FXState, fxStateAt, isQuietFX, quietFX } from './tempo';
 
@@ -149,9 +149,10 @@ export const Automation = {
     const c = clips[i];
     if (i <= 0) return c.start;
     const prev = clips[i - 1];
-    const len = Math.min(clipEnd(prev, master), clipEnd(c, master)) - c.start;
+    const ts = transitionStart(c, master);
+    const len = Math.min(clipEnd(prev, master), clipEnd(c, master)) - ts;
     if (!(len > 0.001)) return c.start;
-    return c.start + Automation.switchPoint(c) * len;
+    return Math.max(c.start, ts + Automation.switchPoint(c) * len);
   },
 
   /**
@@ -186,9 +187,11 @@ export const Automation = {
 
     // Incoming transition (overlap with previous clip)
     if (i > 0) {
-      const len = Math.min(endOf(i - 1), end) - start;
+      // Counted from the mix-in bar (see transitionStart), so the lanes line up with the bars.
+      const ts = transitionStart(c, master);
+      const len = Math.min(endOf(i - 1), end) - ts;
       if (len > 0.001) {
-        const x = (t - start) / len;
+        const x = (t - ts) / len;
         const cv = Automation.incomingCurve(c, x);
         // Effect / stem lanes act only during the transition; fader / EQ keep their end positions.
         if (x >= 0 && x <= 1) take(cv);
@@ -202,9 +205,10 @@ export const Automation = {
     // Outgoing transition (overlap with next clip)
     if (i + 1 < clips.length) {
       const next = clips[i + 1];
-      const len = Math.min(end, endOf(i + 1)) - next.start;
+      const ts = transitionStart(next, master);
+      const len = Math.min(end, endOf(i + 1)) - ts;
       if (len > 0.001) {
-        const x = (t - next.start) / len;
+        const x = (t - ts) / len;
         const cv = Automation.outgoingCurve(next, x);
         if (x >= 0 && x <= 1) take(cv);
         env *= cv.volume;
@@ -214,7 +218,7 @@ export const Automation = {
         if (cv.echo > 0) {
           wet = 100;
           // Keep feeding the echo for one beat after the mix-out point, then let it ring.
-          send = t - next.start < beat ? 1 : 0;
+          send = t - ts < beat ? 1 : 0;
         }
       }
     }
