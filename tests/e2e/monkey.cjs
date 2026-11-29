@@ -201,18 +201,21 @@ const tracks = [['Monkey A 128', 128, 220, 80], ['Monkey B 132', 132, 196, 70], 
           // The sound's own clock (the shown playhead follows it on animation frames, which a hidden or full-screen
           // window on a CI machine may not get).
           const s = window.djaw, t0 = s.player.currentTime; let sum = 0, n = 0;
+          // How often playback starts over while we watch (each start goes back to the playhead).
+          if (!s.player.__counted) { const st = s.player.start.bind(s.player); s.player.start = (...a) => { s.player.__starts = (s.player.__starts ?? 0) + 1; return st(...a); }; s.player.__counted = true; }
+          const starts0 = s.player.__starts ?? 0;
           let frames = 0; const count = () => { frames++; if (frames < 1000) requestAnimationFrame(count); }; requestAnimationFrame(count);
           const prev = s.player.onTap;
           s.player.onTap = m => { for (let i = 0; i < m.length; i += 8) { sum += m[i] * m[i]; n++; } };
           await s.player.setTap(true);
           await new Promise(r => setTimeout(r, 1500));
           await s.player.setTap(false); s.player.onTap = prev;
-          const fps = frames / 1.5;
-          return { moved: s.isPlaying ? s.player.currentTime - t0 : null, rms: Math.sqrt(sum / Math.max(1, n)), n, playing: s.isPlaying, fps,
+          const fps = frames / 1.5, starts = (s.player.__starts ?? 0) - starts0;
+          return { moved: s.isPlaying ? s.player.currentTime - t0 : null, rms: Math.sqrt(sum / Math.max(1, n)), n, playing: s.isPlaying, fps, starts,
             drift: s.isPlaying && fps > 20 ? Math.abs(s.playhead - s.player.currentTime) : 0 };
         }, null, 10000).catch(e => ({ err: String(e) }));
         if (r.err) return `while playing after "${label}": ${r.err}`;
-        if (r.playing && r.moved != null && r.moved < 0.6 && r.moved > -0.01) return `playback stuck after "${label}" (the sound moved ${r.moved.toFixed(2)} s in 1.5 s; ${r.fps.toFixed(0)} frames/s)`;
+        if (r.playing && r.moved != null && r.moved < 0.6 && r.moved > -0.01) return `playback stuck after "${label}" (the sound moved ${r.moved.toFixed(2)} s in 1.5 s; ${r.fps.toFixed(0)} frames/s; started over ${r.starts}×)`;
         if (r.playing && r.n < 50) return `no audio reaches the player after "${label}" (${r.n} samples)`;
         if (r.playing && r.drift > 0.25) return `the shown position is ${r.drift.toFixed(2)} s off the sound after "${label}"`;
       }

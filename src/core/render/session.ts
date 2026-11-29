@@ -439,6 +439,9 @@ export class RenderSession {
     this.voices.push(v);
   }
 
+  /** Voices playing now (for diagnostics). */
+  get voiceCount() { return this.voices.length; }
+
   stop() {
     for (const v of this.voices) this.pool.give(v.stretcher);
     this.voices = [];

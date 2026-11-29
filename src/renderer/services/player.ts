@@ -48,6 +48,7 @@ export class Player {
       if (e.data.type === 'restart') this.onRestartNeeded?.();
       if (e.data.type === 'tap' && e.data.gen === this.gen && this.tapping) this.onTap?.(e.data.mono, e.data.start);
       if (e.data.type === 'error') console.error('[DJAW] preview:', e.data.message);
+      if (e.data.type === 'slowStart') console.warn(`[DJAW] playback took ${e.data.ms} ms to start (${e.data.newUnits} new time-stretch units)`);
     };
     this.ctx = ctx; this.node = node; this.worker = worker;
   }

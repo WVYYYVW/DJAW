@@ -70,9 +70,13 @@ async function startPreview(m: MixMessage & { from: number; gen: number }) {
   const my = gen;
   previewSampler = m.sampler ?? null;
   if (m.sampler) samplerPaths.set(m.sampler, { ...m.sampler.paths });
+  const t0 = performance.now(), units = pool.available;
   const s = await RenderSession.create({ ...mixInput(m), from: m.from });
   if (my !== gen) { s.stop(); return; }
   session = s;
+  // How long starting took (shown in the console when it is slow: a stall the user would notice).
+  const ms = performance.now() - t0;
+  if (ms > 150) postMessage({ type: 'slowStart', ms: Math.round(ms), newUnits: Math.max(0, pool.available + s.voiceCount - units) });
   sent = 0; played = 0;
   pump(my);
 }
