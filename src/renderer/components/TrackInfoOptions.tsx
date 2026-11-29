@@ -47,7 +47,8 @@ export function TrackCardTiming({ clip }: { clip: Clip }) {
   const s = useStore();
   const off = clip.infoOffsetBeats ?? 0;
   const k = s.playableClips().findIndex(c => c.id === clip.id);
-  const at = k >= 0 ? s.trackTimeline()[k]?.cardAt ?? null : null;
+  const times = s.cardTiming(clip.id);
+  const at = times ? s.tempoMap.real(times.card) : null;
   const global = s.visualInfo.at ?? 'switch';
   const first = k === 0;
   const move = (d: number) => s.setInfoOffset(clip.id, off + d);

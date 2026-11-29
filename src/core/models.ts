@@ -600,6 +600,18 @@ export interface AutoPoint { id: string; x: number; y: number; bend: number }
 
 export const pt = (x: number, y: number, bend = 0): AutoPoint => ({ id: uuid(), x, y, bend });
 
+const flatCache = new Map<string, readonly AutoPoint[]>();
+/** An undrawn lane's two points (frozen: shared by every caller). */
+function flatPoints(key: string, kind: LaneKind): AutoPoint[] {
+  let f = flatCache.get(key);
+  if (!f) {
+    const y = Lane.neutral(kind);
+    f = Object.freeze([Object.freeze({ id: `${key}:flat0`, x: 0, y, bend: 0 }), Object.freeze({ id: `${key}:flat1`, x: 1, y, bend: 0 })]);
+    flatCache.set(key, f);
+  }
+  return f as AutoPoint[];
+}
+
 export const AutoPt = {
   /** Exponent used for the segment shape: t^e (bend 1 → 0.2, bend −1 → 5). */
   exponent: (p: AutoPoint) => Math.pow(5, -Math.min(1, Math.max(-1, p.bend ?? 0))),
@@ -685,7 +697,8 @@ export const Lanes = {
   points(l: TransitionLanes, kind: LaneKind, incoming: boolean): AutoPoint[] {
     const key = laneKey(kind, incoming);
     // An undrawn lane's two points keep the same ids on every call, so the editor can select / drag / delete them.
-    return (l[key] as AutoPoint[] | null | undefined) ?? Lanes.flat(kind).map((p, k) => ({ ...p, id: `${key}:flat${k}` }));
+    // (Made once per lane and kept: this runs thousands of times per redraw, and new ids cost a random UUID each.)
+    return (l[key] as AutoPoint[] | null | undefined) ?? flatPoints(key, kind);
   },
   isActive(l: TransitionLanes, kind: LaneKind, incoming: boolean): boolean {
     return Lanes.points(l, kind, incoming).some(p => Math.abs(p.y - Lane.neutral(kind)) > 0.002);

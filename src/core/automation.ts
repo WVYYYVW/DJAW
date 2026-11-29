@@ -77,6 +77,9 @@ function bandKill(band: BandSwap, x: number, incoming: boolean) {
   return incoming ? 1 - progress : progress;
 }
 
+const switchByLanes = new WeakMap<object, number>();
+const switchByStyle = new Map<string, number>();
+
 export const Automation = {
   killDB: -40,
 
@@ -130,6 +133,17 @@ export const Automation = {
   /** Where in the transition into `c` (0…1) the new track takes over, judged from the transition's own curves. */
   switchPoint(c: Clip): number {
     if (c.transition === 'cut' || c.transition === 'brake' || c.transition === 'backspin' || c.transition === 'echoOut') return 0;
+    // Asked for many times per redraw (every track's switch time): remembered per lanes object / style and shape.
+    const custom = c.transition === 'custom' && c.lanes ? c.lanes : null;
+    const key = custom ? null : `${c.transition}|${JSON.stringify(transitionShape(c))}`;
+    const known = custom ? switchByLanes.get(custom) : switchByStyle.get(key!);
+    if (known != null) return known;
+    const v = Automation.computeSwitchPoint(c);
+    if (custom) switchByLanes.set(custom, v); else { if (switchByStyle.size > 500) switchByStyle.clear(); switchByStyle.set(key!, v); }
+    return v;
+  },
+
+  computeSwitchPoint(c: Clip): number {
     const weight = (cv: Curve) => {
       const bands = 0.5 * (1 - cv.lowKill) + 0.3 * (1 - cv.midKill) + 0.2 * (1 - cv.highKill);
       const stems = 0.5 * cv.vocal + 0.5 * cv.instrumental * (0.4 * cv.drums + 0.35 * cv.bass + 0.25 * cv.melody);

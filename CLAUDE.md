@@ -166,6 +166,9 @@ Windows では WebCodecs（H.264）＋ mp4 マルチプレクサ、または ffm
   - 曲名カードの時刻 `TrackVisual.cardAt`：設定 `TrackInfoSettings.at`（start/switch/end）＋曲ごとの `Clip.infoOffsetBeats`（「曲」タブ `TrackCardTiming`）。カードは cardAt で選ぶ（main と別）
 - 0.4.6（2026-11-29）：映像の 2 色は `trackColours`（1 色目＝ジャケットの主な色、2 色目はジャケットの 2 色目が色相で 0.22 以上離れているときだけ、近ければ 1 色目から ±0.42。彩度は 0.8 以上。灰色のジャケットは曲の色）。テスト `tests/visuals.test.ts`。背景のジャケットの光は弱めた
 - 0.4.7（2026-11-29）：「曲」タブは見出し付きのグループ（`Panel.tsx` の `PanelGroup`、`.panel-groups`／`.pgroup-body` は等幅のグリッド）。DeckTab は `KeySection`・`TrackTempoSection`・`BeatGridSection` に分割。曲名カードは曲ごとに `Clip.infoAt`（null＝全体の設定）＋`infoOffsetBeats`、時刻は `store.cardTiming(id)`（`store/video.ts` の `cardTimes`、trackTimeline も同じ計算）。帯 `CardTimingStrip`（`TrackInfoOptions.tsx`）でドラッグ
+  - つなぎは mix-in の小節から数える：`models.transitionStart(c, master)`（曲の音声が mix-in より後に始まるとき c.start より前）。Automation.state／switchTime、つなぎエディタの範囲、タイムラインの長さ表示、simplify、演奏手順、曲名カードで使う。テスト `layout.test.ts`
+  - `tests/e2e/monkey.cjs`：シード付きのランダム操作（編集・再生・Undo・タブ・ウィンドウ・言語・保存・タイムラインやレーンのドラッグ）を数百回、毎回 応答・エラー・状態の整合・再生中の位置と音を確認。E2E で 200 回（シード＝run 番号）。映像プレビューの開閉は Playwright がウィンドウに付くとレンダラーが落ちる（アプリ単体では落ちない）ので monkey では切り、`preview-stress.cjs`（素の CDP、開いている間に編集も）で確かめる
+  - 速さ：`Lanes.points` が描いていないレーンの点を毎回 UUID 付きで作っていた（再描画で数百 ms）→ 固定の点をキャッシュ（`flatPoints`、凍結）。`Automation.switchPoint` はレーンのオブジェクト／種類と形で覚える。未知の `transition` は読み込み時に crossfade、`applyTransition` は無視
 - リリースの前に E2E を Mac・Windows で通すこと（Linux のクラウドだけの確認で Mac 版が壊れていた前例あり）
 - まだ Windows 実機で確認していないもの：AAC（Media Foundation）での M4A／映像書き出し、映像プレビューの別ウィンドウ、iTunes XML の実データ
 
