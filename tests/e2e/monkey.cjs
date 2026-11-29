@@ -251,7 +251,10 @@ const tracks = [['Monkey A 128', 128, 220, 80], ['Monkey B 132', 132, 196, 70], 
         })(), 170000, label);
       } catch (e) { await fail(`step ${step} "${label}" threw: ${String(e).slice(0, 400)}`); break; }
       const took = Date.now() - t0;
-      if (took > 5000 && run !== 'save') { await fail(`step ${step} "${label}" took ${took} ms (stuck?)`); break; }
+      // Pointer gestures are several real events (each redraws); everything else should be near-instant.
+      const allowed = run && typeof run === 'object' ? 12000 : 5000;
+      if (took > 1500) note(`  (slow: ${took} ms)`);
+      if (took > allowed && run !== 'save') { await fail(`step ${step} "${label}" took ${took} ms (stuck?)`); break; }
       await win.waitForTimeout(run === 'fullscreen' || run === 'size' ? 400 : 120);
       const bad = await check(step, label);
       if (problems.length) { await fail(`step ${step} "${label}": ${problems.splice(0).join(' | ')}`); break; }
