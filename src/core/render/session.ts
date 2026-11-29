@@ -167,8 +167,11 @@ class Voice {
     readonly stretcher: Stretcher,
     usesReverb: boolean,
     stems: StemSources | null = null,
+    /** The automation where it starts (the stems' levels are applied as the track is read, from the first frame). */
+    start: AutoState | null = null,
   ) {
     const out = outro(clip, next), cutOut = next?.transition === 'cut';
+    if (stems && start) this.stemGains = Voice.stemLevels(start);
     this.stream = stems ? new ClipStream(stems[0], clip, out, e0, cutOut, clip.url + '|vocals')
       : new ClipStream(src, clip, out, e0, cutOut, clip.url);
     if (stems) for (const [k, name] of [[1, 'drums'], [2, 'bass'], [3, 'melody']] as const) this.others.push(new ClipStream(stems[k], clip, out, e0, cutOut, `${clip.url}|${name}`));
@@ -196,6 +199,19 @@ class Voice {
   }
 
   get isEmpty() { return this.stream.isEmpty && this.others.every(o => o.isEmpty); }
+
+  /**
+   * Seconds between reading the track and hearing it (the time-stretch reads its input and output latency ahead): the stems' levels are applied
+   * as the track is read, so they are taken that much ahead, and a stem lane's step is heard where it is drawn.
+   */
+  get stemLead() { return this.others.length && !this.vinyl ? this.stretcher.seekLength / this.sr / Math.max(0.25, this.lastRate) : 0; }
+  private lastRate = 1;
+
+  /** Levels of vocals, drums, bass, melody for an automation state. */
+  static stemLevels(s: AutoState) {
+    const inst = Math.max(0, s.instrumental);
+    return [Math.max(0, s.vocal), inst * Math.max(0, s.drums), inst * Math.max(0, s.bass), inst * Math.max(0, s.melody)];
+  }
 
   /** Stream frames [i0, i0 + n): the track, or its four stems at their lane levels. */
   private read(i0: number, n: number, L: Float32Array, R: Float32Array) {
@@ -226,14 +242,12 @@ class Voice {
   }
 
   /** Chain.apply + render: n ≤ MAX_BLOCK frames, added into outL / outR. */
-  render(n: number, s: AutoState, tempo: number, beat: number, snapTolerance: number, outL: Float32Array, outR: Float32Array) {
+  render(n: number, s: AutoState, tempo: number, beat: number, snapTolerance: number, outL: Float32Array, outR: Float32Array, stemsAt: AutoState | null = null) {
     const c = this.clip;
     const r = this.vinyl ? rate(c, tempo) : stretchRate(rate(c, tempo));
+    this.lastRate = r;
     if (!this.vinyl) this.stretcher.setPitch(Math.min(24, Math.max(-24, pitchCents(c, tempo) / 100)));
-    if (this.others.length) {
-      const inst = Math.max(0, s.instrumental);
-      this.stemGains = [Math.max(0, s.vocal), inst * Math.max(0, s.drums), inst * Math.max(0, s.bass), inst * Math.max(0, s.melody)];
-    }
+    if (this.others.length) this.stemGains = Voice.stemLevels(stemsAt ?? s);
     this.pull(n, r);
     const L = this.L, R = this.R;
 
@@ -416,7 +430,11 @@ export class RenderSession {
       if (!this.stemSources.has(i)) this.stemSources.set(i, this.openStems(c));
       stems = this.stemSources.get(i) ?? null;
     }
-    const v = new Voice(i, end, c, next, this.tempo.bpm(Math.max(t, c.start)), this.sampleRate, e0, src, st, usesReverb, stems);
+    // Started inside a transition (playing from there), the stems are at their levels from the first frame — before,
+    // the time-stretch's first ~0.1 s was read at full level, a burst of what the lanes turn down.
+    const lead = stems && !(!keepsKey(c) && semitoneShift(c) === 0) ? st.seekLength / this.sampleRate / Math.max(0.25, stretchRate(rate(c, this.tempo.bpm(Math.max(t, c.start))))) : 0;
+    const start = stems ? Automation.state(this.clips, i, lead ? this.tempo.referenceAtReal(this.tempo.real(t) + lead) : t, this.master, this.ends) : null;
+    const v = new Voice(i, end, c, next, this.tempo.bpm(Math.max(t, c.start)), this.sampleRate, e0, src, st, usesReverb, stems, start);
     if (v.isEmpty) { this.pool.give(st); return; }
     this.voices.push(v);
   }
@@ -501,8 +519,11 @@ export class RenderSession {
     this.L.fill(0, 0, n);
     this.R.fill(0, 0, n);
     for (const v of this.voices) {
-      const s = this.fixed.get(v.index) ?? Automation.state(this.clips, v.index, t, this.master, this.ends);
-      v.render(n, s, bpm, beat, 0.02, this.L, this.R);
+      const fixed = this.fixed.get(v.index);
+      const s = fixed ?? Automation.state(this.clips, v.index, t, this.master, this.ends);
+      const lead = fixed ? 0 : v.stemLead;
+      const ahead = lead > 0 ? Automation.state(this.clips, v.index, this.tempo.referenceAtReal((this.renderFrame + n / 2) / sr + lead), this.master, this.ends) : null;
+      v.render(n, s, bpm, beat, 0.02, this.L, this.R, ahead);
     }
     this.sampler?.render(this.renderFrame, n, this.L, this.R);
     this.renderFrame += n;

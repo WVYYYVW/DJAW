@@ -66,7 +66,7 @@ export class Player {
   }
 
   update(mix: MixMessage) {
-    if (this.running) this.worker?.postMessage({ type: 'update', clips: mix.clips, master: mix.master, sampler: mix.sampler ?? null });
+    if (this.running) this.worker?.postMessage({ type: 'update', clips: mix.clips, master: mix.master, layers: mix.layers ?? null, sampler: mix.sampler ?? null });
   }
 
   stop() {

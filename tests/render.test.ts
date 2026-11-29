@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Clip, Lanes, Shape, newClip, pt, resetToWholeTrack } from '../src/core/models';
+import { Clip, Lanes, Shape, clipEnd, newClip, pt, resetToWholeTrack } from '../src/core/models';
 import { layout } from '../src/core/layout';
 import { TempoMap } from '../src/core/tempo';
 import { MemorySource } from '../src/core/render/source';
@@ -142,16 +142,18 @@ test('stem lanes turn the separated stems down (vocals, drums, bass, melody)', a
   lanes.inVocal = [pt(0, 0), pt(1, 0)];
   lanes.inBass = [pt(0, 0), pt(1, 0)];
   cb.lanes = lanes;
-  const run = async (withStems: boolean) => {
+  const run = async (withStems: boolean, fromMid = false) => {
     const { clips: laid, gridOffset } = layout([ca, cb], 120, 0);
     const tempo = TempoMap.build(laid, 120);
+    // From the start, or (as the preview does) from inside the transition: the output still counts from 0.
+    const from = fromMid ? laid[1].start + 4 : 0, skip = Math.round(tempo.real(from) * sr);
     const session = await RenderSession.create({
-      clips: laid, master: 120, tempo, gridOffset, sampleRate: sr,
+      clips: laid, master: 120, tempo, gridOffset, sampleRate: sr, from,
       open: c => new MemorySource(sr, c.url === 'a' ? new Float32Array(n) : mixed), pool: new StretchPool(sr),
       openStems: withStems ? c => (c.url === 'b' ? parts.map(p => new MemorySource(sr, p)) as unknown as StemSources : null) : undefined,
     });
     const out = new Float32Array(Math.round(42 * sr));
-    let p = 0;
+    let p = skip;
     while (p < out.length) { const k = session.renderNext(); out.set(session.L.subarray(0, Math.min(k, out.length - p)), p); p += k; }
     session.stop();
     const s = tempo.real(laid[1].start);
@@ -165,9 +167,71 @@ test('stem lanes turn the separated stems down (vocals, drums, bass, melody)', a
   assert.ok(stems.mid[1] > plain.mid[1] * 0.8, `drums kept: ${stems.mid[1]} vs ${plain.mid[1]}`);
   assert.ok(stems.mid[3] > plain.mid[3] * 0.8, `melody kept: ${stems.mid[3]} vs ${plain.mid[3]}`);
   assert.ok(stems.after > plain.mid[0] * 0.5, `vocals back after the transition: ${stems.after}`);
+  // The same when playing starts inside the transition (the preview).
+  const fromMid = await run(true, true);
+  assert.ok(fromMid.mid[0] < plain.mid[0] * 0.05, `from the middle, vocals turned down: ${fromMid.mid[0]} vs ${plain.mid[0]}`);
+  assert.ok(fromMid.mid[2] < plain.mid[2] * 0.05, `from the middle, bass turned down: ${fromMid.mid[2]} vs ${plain.mid[2]}`);
+  assert.ok(fromMid.mid[1] > plain.mid[1] * 0.8, `from the middle, drums kept: ${fromMid.mid[1]} vs ${plain.mid[1]}`);
+  // The outgoing track's stems (the previous track playing from its stems), from the start and from the middle.
+  const out = async (fromMid: boolean) => {
+    const a = structuredClone(ca), b = structuredClone(cb);
+    b.lanes = { ...Lanes.sampled('bassSwap', Shape.defaults('bassSwap')), outVocal: [pt(0, 0), pt(1, 0)], outInstrumental: [pt(0, 0), pt(1, 0)], inVolume: [pt(0, 0), pt(1, 0)] };
+    const { clips: laid, gridOffset } = layout([a, b], 120, 0);
+    const tempo = TempoMap.build(laid, 120);
+    const from = fromMid ? laid[1].start + 4 : 0, skip = Math.round(tempo.real(from) * sr);
+    const session = await RenderSession.create({
+      clips: laid, master: 120, tempo, gridOffset, sampleRate: sr, from,
+      open: () => new MemorySource(sr, mixed), pool: new StretchPool(sr),
+      openStems: c => (c.url === 'a' ? parts.map(p => new MemorySource(sr, p)) as unknown as StemSources : null),
+    });
+    const buf = new Float32Array(Math.round(42 * sr));
+    let p = skip;
+    while (p < buf.length) { const k = session.renderNext(); buf.set(session.L.subarray(0, Math.min(k, buf.length - p)), p); p += k; }
+    session.stop();
+    const s = tempo.real(laid[1].start);
+    // From the middle: from the very first frame (the time-stretch reads ahead; that must be at the lanes' level too).
+    let e = 0; const i0 = fromMid ? skip : Math.round((s + 6) * sr), i1 = fromMid ? skip + sr : Math.round((s + 10) * sr);
+    for (let i = i0; i < i1; i++) e += buf[i] * buf[i];
+    return Math.sqrt(e / (i1 - i0));
+  };
+  const o0 = await out(false), o1 = await out(true);
+  assert.ok(o0 < 0.01 && o1 < 0.01, `outgoing stems at 0 are silent: from the start ${o0}, from the middle ${o1}`);
   // Presets that keep one stem draw the others too.
   lanes = Lanes.applyEffectPreset(Lanes.sampled('bassSwap', Shape.defaults('bassSwap')), Lanes.effectPresets('drums')[0], 'drums');
   assert.ok(Lanes.isActive(lanes, 'melody', true) && Lanes.isActive(lanes, 'bass', true) && !Lanes.isActive(lanes, 'drums', true));
+});
+
+test('a stem lane step is heard where it is drawn (the time-stretch reads ahead)', async () => {
+  for (const bpmB of [120, 126]) {
+    const n = 30 * sr;
+    const tone = Float32Array.from({ length: n }, (_, i) => 0.3 * Math.sin(2 * Math.PI * 440 * i / sr));
+    const zero = new Float32Array(n);
+    const ca = clip('a', 120, 30), cb = clip('b', bpmB, 30);
+    ca.mixOutBar = 8; cb.mixInBar = 0; cb.transition = 'custom'; cb.transitionBars = 8;
+    const step = 16.5 / 32;   // between two beats
+    cb.lanes = { ...Lanes.sampled('bassSwap', Shape.defaults('bassSwap')), inVolume: [pt(0, 1), pt(1, 1)], inVocal: [pt(0, 1), pt(step - 1e-6, 1), pt(step, 0), pt(1, 0)] };
+    const { clips: laid, gridOffset } = layout([ca, cb], 120, 0);
+    const tempo = TempoMap.build(laid, 120);
+    const session = await RenderSession.create({
+      clips: laid, master: 120, tempo, gridOffset, sampleRate: sr,
+      open: c => new MemorySource(sr, c.url === 'a' ? zero : tone), pool: new StretchPool(sr),
+      openStems: c => (c.url === 'b' ? [tone, zero, zero, zero].map(p => new MemorySource(sr, p)) as unknown as StemSources : null),
+    });
+    const out = new Float32Array(Math.round(40 * sr));
+    let p = 0;
+    while (p < out.length) { const k = session.renderNext(); out.set(session.L.subarray(0, Math.min(k, out.length - p)), p); p += k; }
+    session.stop();
+    const len = Math.min(clipEnd(laid[0], 120), clipEnd(laid[1], 120)) - laid[1].start;
+    const expect = tempo.real(laid[1].start + step * len);
+    // Where the tone's level (2 ms windows) falls under a tenth of what it was just before the step.
+    const w = 88, level = (i: number) => { let e = 0; for (let k = 0; k < w; k++) e += out[i + k] * out[i + k]; return Math.sqrt(e / w); };
+    const before = level(Math.round((expect - 0.03) * sr));
+    let heard = -1;
+    for (let i = Math.round((expect - 0.2) * sr); i + w < out.length; i += w / 4) {
+      if (level(i) < before * 0.1) { heard = (i + w / 2) / sr; break; }
+    }
+    assert.ok(before > 0.05 && Math.abs(heard - expect) < 0.01, `${bpmB} BPM: the vocals stop at ${heard.toFixed(4)} s, drawn at ${expect.toFixed(4)} s`);
+  }
 });
 
 test('mix waveform: re-rendering only the changed stretch matches a full render', async () => {
