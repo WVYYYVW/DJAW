@@ -11,7 +11,7 @@ import { ExportFeatures, TrackVisual, VisualOptions, VisualPainter, VisualSectio
 /** A track as sent to the worker (artwork as image file bytes). */
 export interface TrackVisualMessage {
   title: string; artist: string; artwork: Uint8Array | null; hue: number;
-  start: number; landing: number; end: number; sections: VisualSection[];
+  start: number; landing: number; end: number; cardAt?: number; sections: VisualSection[];
 }
 
 export interface VideoExportOptions extends VisualOptions { sampleRate: number; normalize: boolean }
@@ -91,7 +91,7 @@ export async function exportVideo(m: MixInput, dest: string, o: VideoExportOptio
     for (const t of trackMsgs) {
       const art = await decodeArtwork(t.artwork);
       tracks.push({ title: t.title, artist: t.artist, artwork: art, hue: t.hue, start: t.start, landing: t.landing, end: t.end,
-        sections: t.sections, palette: artworkPalette(art) });
+        cardAt: t.cardAt, sections: t.sections, palette: artworkPalette(art) });
     }
     const bitrate = o.width * o.height >= 1920 * 1080 ? 14_000_000 : 8_000_000;
     // The whole picture stage, on the GPU's encoder if there is one; if that fails part-way (a driver problem),

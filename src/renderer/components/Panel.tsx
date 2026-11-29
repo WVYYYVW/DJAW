@@ -1,5 +1,6 @@
 // The detail panel under the arrangement (like Ableton Live's detail view): one place for everything about the selected
 // track or transition — and the mix as a whole — switched by tabs. Its height is dragged at the top edge.
+import { TrackCardTiming } from './TrackInfoOptions';
 import React, { useEffect, useReducer } from 'react';
 import { L } from '../../core/i18n';
 import { Fmt, clipColor } from '../format';
@@ -73,6 +74,7 @@ function TrackTab() {
         <MixerTab clip={clip} index={i} />
         <DeckTab clip={clip} index={i} />
         <TempoChangeSection clip={clip} index={i} />
+        <Section title={L('映像の曲名カード', 'Name card in the video')}><TrackCardTiming clip={clip} /></Section>
       </div>
     );
   }

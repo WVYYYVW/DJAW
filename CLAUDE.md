@@ -160,6 +160,10 @@ Windows では WebCodecs（H.264）＋ mp4 マルチプレクサ、または ffm
   - つなぎエディタのレーン高さ（`TransitionEditor.tsx` の overhead 測定）が、スクロールバーやステム状況の折り返しで行ったり来たりし React #185（更新の無限ループ）で画面が止まっていた。同じ大きさでは数回で打ち切り（`settle`）、`.te-lanes` に `scrollbar-gutter: stable`
   - ステムの音量は読み込む時点で掛かる（`Voice.read`）ので、伸縮の先読み（`seekLength`＝入力＋出力の遅れ、約 120 ms）の分だけ先の時刻の Automation で決める（`Voice.stemLead`）。声部を作るときも始まりの値で（途中から再生したときの約 0.1 秒の漏れ）。テスト：`render.test.ts`（段差の位置 10 ms 以内、途中からの再生）、smoke の「stem lanes change the sound」（つなぎの途中から再生してタップで測る）
   - `player.update` が layers を送っておらず、重ねる曲があると編集のたびに再生をやり直していた
+- 0.4.5（2026-11-29）：映像
+  - 色はジャケットから（`artworkPalette`＝主な 2 色の h/s/v、`Moment.sat` で全体の彩度）。背景にぼかしたジャケット（`artGlow`）、衝撃波と火花と揺れ（`noteImpacts`/`drawImpacts`/`shake`、乱数は時刻の種で決まる＝書き出しとプレビューで同じ）、ビルドの点滅（`strobe`）。トンネルは進みを積算（`travel`、速さが変わっても飛ばない）
+  - 盛り上がり（`intensity`）は、聞こえている曲すべての区間（つなぎ中は両方）と音の大きさ（`energy`→`loud`）の大きい方。LiveFeatures の基準は 30 秒の 97 パーセンタイル（以前は最大値で、一瞬の大音で 30 秒ほど暗くなっていた）
+  - 曲名カードの時刻 `TrackVisual.cardAt`：設定 `TrackInfoSettings.at`（start/switch/end）＋曲ごとの `Clip.infoOffsetBeats`（「曲」タブ `TrackCardTiming`）。カードは cardAt で選ぶ（main と別）
 - リリースの前に E2E を Mac・Windows で通すこと（Linux のクラウドだけの確認で Mac 版が壊れていた前例あり）
 - まだ Windows 実機で確認していないもの：AAC（Media Foundation）での M4A／映像書き出し、映像プレビューの別ウィンドウ、iTunes XML の実データ
 

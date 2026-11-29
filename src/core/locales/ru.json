@@ -476,7 +476,7 @@
  "Size": "Размер",
  "Show artwork, title and artist when each track starts": "Показывать обложку, название и исполнителя в начале каждого трека",
  "Show the mix name at the start": "Показывать название микса в начале",
- "The visuals follow the mix’s spectrum, kicks and beat grid, use each track’s colour, and show the artwork set in Track Info. Audio is AAC 320 kbps.": "Визуал следует спектру, бочкам и битовой сетке микса, использует цвет каждого трека и показывает обложку из «Сведений о треке». Аудио — AAC 320 кбит/с.",
+ "The visuals follow the mix’s spectrum, kicks and beat grid, take their colours from each track’s artwork (the track’s colour if it has none), and show the artwork set in Track Info. Audio is AAC 320 kbps.": "Видео следует спектру, бочке и сетке долей микса, берёт цвета из обложки каждого трека (или цвет трека, если обложки нет) и показывает обложку из «Сведений о треке». Звук — AAC 320 кбит/с.",
  "elapsed {0}": "прошло {0}",
  " · preparing…": " · подготовка…",
  " · estimating…": " · оценка…",
@@ -1258,5 +1258,17 @@
  "How long it stays up": "Сколько показывать",
  "After the card goes, keep the name small in the corner": "После карточки оставлять название мелко в углу",
  "Keep a small caption": "Оставлять маленькую подпись",
- "Track names": "Названия треков"
+ "Track names": "Названия треков",
+ "Start of the transition": "Начало перехода",
+ "Where the track takes over": "Где трек вступает",
+ "End of the transition": "Конец перехода",
+ "Name card in the video": "Карточка названия в видео",
+ "When the card comes in (each track can move it in the Track tab)": "Когда появляется карточка (для каждого трека можно сдвинуть во вкладке «Трек»)",
+ "Comes in at": "Появляется",
+ "As set": "Как в настройках",
+ "{0}{1} bar{2}": "{0}{1} такт(ов)",
+ "{0}{1} beat{2}": "{0}{1} доля(ей)",
+ "Reset": "Сбросить",
+ "Comes in at {0} in the mix": "Появляется на {0} в миксе",
+ "Play from just before the card": "Играть чуть раньше карточки"
 }

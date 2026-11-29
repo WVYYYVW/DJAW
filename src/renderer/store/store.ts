@@ -1398,6 +1398,11 @@ export class MixStore {
   // MARK: Loudness (MixStore+Loudness)
 
   setLoudnessMode(m: LoudnessMode) { this.loudnessMode = m; this.markDirty(); this.applyLoudness(); this.changed(); }
+  /** Moves a track's name card in the video (beats; 0 = where the settings put it). */
+  setInfoOffset(id: string, beats: number) {
+    this.updateClip(id, true, c => { c.infoOffsetBeats = Math.round(beats * 4) / 4 || null; });
+  }
+
   setDefaultLoudness(m: LoudnessMode) { this.defaultLoudness = m; this.saveSettings(); this.changed(); }
 
   applyLoudness() {
@@ -1574,7 +1579,7 @@ export class MixStore {
   }
 
   private mixSignature() {
-    return JSON.stringify([this.masterBPM, this.gridOffset, this.stemSignature(), this.samplerKey(), this.playableClips().map(c => this.pcmPaths.has(c.url)), this.playableClips().map(c => ({ ...c, takes: null, colorIndex: 0, cues: null, cueDone: null, transitionDone: null, autoNote: null, title: null, artist: null }))]);
+    return JSON.stringify([this.masterBPM, this.gridOffset, this.stemSignature(), this.samplerKey(), this.playableClips().map(c => this.pcmPaths.has(c.url)), this.playableClips().map(c => ({ ...c, takes: null, colorIndex: 0, cues: null, cueDone: null, transitionDone: null, autoNote: null, title: null, artist: null, infoOffsetBeats: null }))]);
   }
 
   private setRendering(sig: string | null) {

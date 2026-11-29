@@ -476,7 +476,7 @@
  "Size": "Größe",
  "Show artwork, title and artist when each track starts": "Cover, Titel und Artist zeigen, wenn ein Track beginnt",
  "Show the mix name at the start": "Mix-Namen am Anfang zeigen",
- "The visuals follow the mix’s spectrum, kicks and beat grid, use each track’s colour, and show the artwork set in Track Info. Audio is AAC 320 kbps.": "Die Visuals folgen Spektrum, Kicks und Beatgrid des Mixes, nutzen die Farbe jedes Tracks und zeigen das in den Track-Infos gesetzte Cover. Audio ist AAC 320 kbit/s.",
+ "The visuals follow the mix’s spectrum, kicks and beat grid, take their colours from each track’s artwork (the track’s colour if it has none), and show the artwork set in Track Info. Audio is AAC 320 kbps.": "Die Visuals folgen Spektrum, Kicks und Beatraster des Mixes, nehmen ihre Farben aus dem Cover jedes Tracks (ohne Cover die Farbe des Tracks) und zeigen das in den Track-Infos festgelegte Cover. Audio ist AAC 320 kbit/s.",
  "elapsed {0}": "vergangen {0}",
  " · preparing…": " · Vorbereitung…",
  " · estimating…": " · wird geschätzt…",
@@ -1258,5 +1258,17 @@
  "How long it stays up": "Wie lange er angezeigt wird",
  "After the card goes, keep the name small in the corner": "Nach der Karte den Namen klein in der Ecke stehen lassen",
  "Keep a small caption": "Kleine Einblendung behalten",
- "Track names": "Tracknamen"
+ "Track names": "Tracknamen",
+ "Start of the transition": "Beginn des Übergangs",
+ "Where the track takes over": "Wo der Track übernimmt",
+ "End of the transition": "Ende des Übergangs",
+ "Name card in the video": "Namenskarte im Video",
+ "When the card comes in (each track can move it in the Track tab)": "Wann die Karte erscheint (pro Track im Tab „Track“ verschiebbar)",
+ "Comes in at": "Erscheint bei",
+ "As set": "Wie eingestellt",
+ "{0}{1} bar{2}": "{0}{1} Takt(e)",
+ "{0}{1} beat{2}": "{0}{1} Schlag/Schläge",
+ "Reset": "Zurücksetzen",
+ "Comes in at {0} in the mix": "Erscheint bei {0} im Mix",
+ "Play from just before the card": "Kurz vor der Karte abspielen"
 }

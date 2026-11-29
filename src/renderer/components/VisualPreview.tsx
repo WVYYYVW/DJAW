@@ -14,7 +14,7 @@ function painterKey() {
   const s = store;
   return JSON.stringify([
     RenderSession.structureKey(s.clips, s.masterBPM),
-    s.clips.map(c => [c.title, c.artist, c.colorIndex, c.lanes ?? null, c.transition]),
+    s.clips.map(c => [c.title, c.artist, c.colorIndex, c.lanes ?? null, c.transition, c.infoOffsetBeats ?? 0]),
     s.gridOffset, s.visualStyle, s.visualShowInfo, s.visualInfo, s.artworkRevision, s.structures.size,
   ]);
 }

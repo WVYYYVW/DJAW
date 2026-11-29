@@ -46,12 +46,18 @@ P.loadGPUStatus = async function () {
 P.trackTimeline = function () {
   const tempo = this.tempoMap, master = this.masterBPM;
   const all = this.playableClips();
+  const at = this.visualInfo.at ?? 'switch';
   return all.map((c, i) => {
     const start = tempo.real(c.start);
-    const landing = tempo.real(Automation.switchTime(all, i, master));
+    const sw = Automation.switchTime(all, i, master);
+    const landing = tempo.real(sw);
+    const end = clipEnd(c, master);
+    // The name card: at the start, the middle (switch) or the end of the transition into it, moved by its own offset.
+    const base = i === 0 ? c.start : at === 'start' ? c.start : at === 'end' ? Math.min(clipEnd(all[i - 1], master), end) : sw;
+    const card = Math.min(end, Math.max(c.start, base + (c.infoOffsetBeats ?? 0) * 60 / master));
     return {
       title: c.title, artist: c.artist, hue: ClipPalette.hue(c.colorIndex),
-      start, landing: Math.max(start, landing), end: tempo.real(clipEnd(c, master)),
+      start, landing: Math.max(start, landing), end: tempo.real(end), cardAt: tempo.real(card),
       sections: visualSections(c, this.structures.get(c.url), master, tempo),
     };
   });

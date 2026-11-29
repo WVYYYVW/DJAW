@@ -476,7 +476,7 @@
  "Size": "尺寸",
  "Show artwork, title and artist when each track starts": "每首開始時顯示封面、標題與藝人",
  "Show the mix name at the start": "開頭顯示混音名稱",
- "The visuals follow the mix’s spectrum, kicks and beat grid, use each track’s colour, and show the artwork set in Track Info. Audio is AAC 320 kbps.": "視覺效果跟隨混音的頻譜、大鼓與節拍格線，使用每首的顏色，並顯示「曲目資訊」中設定的封面。音訊為 AAC 320 kbps。",
+ "The visuals follow the mix’s spectrum, kicks and beat grid, take their colours from each track’s artwork (the track’s colour if it has none), and show the artwork set in Track Info. Audio is AAC 320 kbps.": "畫面隨混音的頻譜、低音鼓點和節拍格線變化，顏色取自每首曲目的封面（沒有封面時用曲目的顏色），並顯示在「曲目資訊」中設定的封面。音訊為 AAC 320 kbps。",
  "elapsed {0}": "已用 {0}",
  " · preparing…": " · 準備中…",
  " · estimating…": " · 估算中…",
@@ -1258,5 +1258,17 @@
  "How long it stays up": "顯示時長",
  "After the card goes, keep the name small in the corner": "卡片消失後，把曲名以小字留在畫面角落",
  "Keep a small caption": "保留小字幕",
- "Track names": "曲名顯示"
+ "Track names": "曲名顯示",
+ "Start of the transition": "過渡開始",
+ "Where the track takes over": "切換到這首曲目的位置",
+ "End of the transition": "過渡結束",
+ "Name card in the video": "影片中的曲名卡片",
+ "When the card comes in (each track can move it in the Track tab)": "曲名卡片出現的時機（可在「曲目」分頁中逐首調整）",
+ "Comes in at": "出現時機",
+ "As set": "依設定",
+ "{0}{1} bar{2}": "{0}{1} 小節",
+ "{0}{1} beat{2}": "{0}{1} 拍",
+ "Reset": "還原",
+ "Comes in at {0} in the mix": "在混音的 {0} 出現",
+ "Play from just before the card": "從卡片出現前一點開始播放"
 }

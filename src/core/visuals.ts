@@ -36,8 +36,21 @@ export const trackInfoDurations = [5, 9, 15, 30, 0];
 export const TrackInfoDurations = {
   title: (d: number) => d === 0 ? L('次の曲まで', 'Until the next track') : L(`${d} 秒`, `${d} s`),
 };
+/** Where a track's name card comes in: when the transition into it starts, when it takes over (the middle), or when
+ * the transition ends. Each track can move it from there (Clip.infoOffsetBeats). */
+export type TrackInfoAt = 'start' | 'switch' | 'end';
+export const trackInfoAts: TrackInfoAt[] = ['start', 'switch', 'end'];
+export const TrackInfoAts = {
+  title: (a: TrackInfoAt) => ({
+    start: L('つなぎの始まり', 'Start of the transition'),
+    switch: L('曲が切り替わる所', 'Where the track takes over'),
+    end: L('つなぎの終わり', 'End of the transition'),
+  })[a],
+};
 export interface TrackInfoSettings {
   style: TrackInfoStyle;
+  /** Where the card comes in (before each track's own offset). */
+  at?: TrackInfoAt;
   /** Seconds it stays up (0 = until the next track). */
   seconds: number;
   /** A small caption stays in the corner afterwards. */
@@ -51,6 +64,7 @@ export function readTrackInfo(v: unknown): TrackInfoSettings {
     style: trackInfoStyles.includes(o.style as TrackInfoStyle) ? o.style as TrackInfoStyle : defaultTrackInfo.style,
     seconds: typeof o.seconds === 'number' && o.seconds >= 0 && o.seconds <= 600 ? o.seconds : defaultTrackInfo.seconds,
     caption: typeof o.caption === 'boolean' ? o.caption : defaultTrackInfo.caption,
+    at: trackInfoAts.includes(o.at as TrackInfoAt) ? o.at : 'switch',
   };
 }
 
@@ -63,9 +77,12 @@ export interface TrackVisual {
   hue: number;
   start: number;
   landing: number;
+  /** When its name card comes in (real seconds; set per track and in the settings). Missing: at `landing`. */
+  cardAt?: number;
   end: number;
   sections: VisualSection[];
-  palette: number[];
+  /** The artwork's colours (see artworkPalette); empty: the track's colour in the timeline. */
+  palette: ArtColor[];
 }
 
 export interface VisualOptions { width: number; height: number; fps: number; style: VisualStyle; showTrackInfo: boolean; mixTitle: string; trackInfo?: TrackInfoSettings }
@@ -156,6 +173,8 @@ export class ExportFeatures implements FeatureSource {
   }
 }
 
+const LIVE_WINDOW = 900;   // 30 s at 30 fps
+
 /** The same features computed on the fly from the preview's audio, levels scaled against what has been loud recently. */
 export class LiveFeatures implements FeatureSource {
   readonly fps = 30;
@@ -165,7 +184,13 @@ export class LiveFeatures implements FeatureSource {
   private firstSample = 0;
   private nextFrame = 0;
   private frames = new Map<number, FeatureFrame>();
+  // The levels are scaled against the 97th percentile of the last 30 s (as the export scales against the 97th
+  // percentile of the whole mix). Scaling against the loudest moment instead let one loud instant — two tracks adding
+  // up in a transition, a crash — make everything after it look quiet for half a minute.
+  private history = [0, 1, 2, 3].map(() => new Float32Array(LIVE_WINDOW));
+  private historyCount = 0;
   private refs = [1e-3, 1e-3, 1e-3, 1e-3];
+  private sorted = new Float32Array(LIVE_WINDOW);
   private top = -20;
   private lastLow = 0;
   private hold = 0;
@@ -180,6 +205,22 @@ export class LiveFeatures implements FeatureSource {
   }
 
   frame(f: number) { return this.frames.get(f) ?? null; }
+
+  /** Adds a frame's levels to the last 30 s and updates what counts as "full" for each (twice a second). */
+  private remember(raw: number[]) {
+    const W = LIVE_WINDOW, i = this.historyCount % W;
+    for (let k = 0; k < 4; k++) this.history[k][i] = raw[k];
+    this.historyCount++;
+    const n = Math.min(this.historyCount, W);
+    for (let k = 0; k < 4; k++) {
+      if (n < 15) { this.refs[k] = Math.max(this.refs[k], raw[k]); continue; }
+      if (this.historyCount % 15 !== 0) continue;
+      const a = this.sorted.subarray(0, n);
+      a.set(this.history[k].subarray(0, n));
+      a.sort();
+      this.refs[k] = Math.max(a[Math.min(n - 1, Math.trunc(n * 0.97))], 1e-6);
+    }
+  }
 
   /** Rendered mono audio starting at mix sample `start`. */
   feed(mono: Float32Array, start: number) {
@@ -198,7 +239,8 @@ export class LiveFeatures implements FeatureSource {
       if (s0 + 2048 > this.count) break;
       const b = bandsOf(spectrumOf(i => (s0 + i >= 0 ? this.samples[s0 + i] : 0)), sr);
       const raw = [b.level, b.low, b.mid, b.high];
-      for (let k = 0; k < 4; k++) { this.refs[k] = Math.max(raw[k], this.refs[k] * 0.9993); raw[k] = Math.min(1.2, raw[k] / Math.max(this.refs[k], 1e-6)); }
+      this.remember(raw);
+      for (let k = 0; k < 4; k++) raw[k] = Math.min(1.2, raw[k] / Math.max(this.refs[k], 1e-6));
       let mx = -Infinity;
       for (let i = 0; i < BANDS; i++) mx = Math.max(mx, b.spec[i]);
       this.top = Math.max(mx, this.top - 0.01);
@@ -221,32 +263,63 @@ export class LiveFeatures implements FeatureSource {
 
 // MARK: - Track list helpers
 
-/** The main colours of an artwork (up to two hues). */
-export function artworkPalette(img: CanvasImageSource | null): number[] {
+/** A colour of an artwork: hue (0…1), saturation and brightness (0…1). */
+export interface ArtColor { h: number; s: number; v: number }
+
+/**
+ * The main colours of an artwork: its two strongest hues (exact, not rounded to a colour wheel step) with how
+ * saturated they are, so the picture takes on the cover's own colours — muted for a muted cover, grey for a black and
+ * white one. Empty without artwork.
+ */
+export function artworkPalette(img: CanvasImageSource | null): ArtColor[] {
   if (!img) return [];
-  const n = 24;
+  const n = 32;
   const c = new OffscreenCanvas(n, n);
-  const ctx = c.getContext('2d')!;
+  const ctx = c.getContext('2d', { willReadFrequently: true })!;
   ctx.drawImage(img, 0, 0, n, n);
   const px = ctx.getImageData(0, 0, n, n).data;
-  const bins = new Array(12).fill(0);
+  const pixels: { h: number; s: number; v: number; w: number }[] = [];
+  const B = 36, bins = new Float64Array(B);
+  let all = 0, colourful = 0, vSum = 0;
   for (let i = 0; i < n * n; i++) {
     const r = px[i * 4] / 255, g = px[i * 4 + 1] / 255, b = px[i * 4 + 2] / 255;
-    const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
-    const sat = mx > 0 ? (mx - mn) / mx : 0;
-    if (sat <= 0.25 || mx <= 0.2) continue;
-    const d = mx - mn;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+    const sat = mx > 0 ? d / mx : 0;
+    all++; vSum += mx;
+    if (mx < 0.15 || sat < 0.12 || d < 0.04) continue;
     let hue = mx === r ? (g - b) / d : mx === g ? 2 + (b - r) / d : 4 + (r - g) / d;
-    hue = ((hue / 6 + 1) % 1);
-    bins[Math.trunc(hue * 12) % 12] += sat * mx;
+    hue = (hue / 6 + 1) % 1;
+    // Vivid, bright pixels count most (a small bright red logo on a dark cover is what the eye sees).
+    const w = sat * sat * mx;
+    pixels.push({ h: hue, s: sat, v: mx, w });
+    colourful += sat > 0.25 ? 1 : 0;
+    bins[Math.trunc(hue * B) % B] += w;
   }
-  const order = bins.map((_, k) => k).sort((a, b) => bins[b] - bins[a]);
-  const first = order[0];
-  if (bins[first] <= 2) return [];
-  const out = [(first + 0.5) / 12];
-  const second = order.slice(1).find(k => bins[k] > bins[first] * 0.25 && Math.min(Math.abs(k - first), 12 - Math.abs(k - first)) >= 2);
-  if (second != null) out.push((second + 0.5) / 12);
+  // Grey (or nearly) covers: a near-white tint of whatever little colour there is.
+  if (colourful < all * 0.04 || !pixels.length) {
+    const h = pixels.length ? circularMean(pixels) : 0.6;
+    return [{ h, s: 0.06, v: Math.max(0.6, vSum / all) }];
+  }
+  // Smoothed histogram (neighbouring bins), its peak, then the weighted mean of the pixels near it.
+  const sm = Array.from(bins, (_, k) => bins[(k + B - 1) % B] * 0.5 + bins[k] + bins[(k + 1) % B] * 0.5);
+  const peakNear = (centre: number) => {
+    const near = pixels.filter(p => { const d = Math.abs(p.h - centre); return Math.min(d, 1 - d) < 1.5 / B; });
+    const w = near.reduce((a, p) => a + p.w, 0);
+    return { h: circularMean(near), s: near.reduce((a, p) => a + p.s * p.w, 0) / w, v: near.reduce((a, p) => a + p.v * p.w, 0) / w, w };
+  };
+  const order = sm.map((_, k) => k).sort((x, y) => sm[y] - sm[x]);
+  const first = peakNear((order[0] + 0.5) / B);
+  const out: ArtColor[] = [{ h: first.h, s: first.s, v: first.v }];
+  const far = (k: number) => { const d = Math.abs((k + 0.5) / B - first.h); return Math.min(d, 1 - d) >= 40 / 360; };
+  const k2 = order.slice(1).find(k => far(k) && sm[k] > sm[order[0]] * 0.15);
+  if (k2 != null) { const second = peakNear((k2 + 0.5) / B); out.push({ h: second.h, s: second.s, v: second.v }); }
   return out;
+}
+
+function circularMean(ps: { h: number; w: number }[]) {
+  let x = 0, y = 0;
+  for (const p of ps) { x += Math.cos(p.h * 2 * Math.PI) * p.w; y += Math.sin(p.h * 2 * Math.PI) * p.w; }
+  return ((Math.atan2(y, x) / (2 * Math.PI)) + 1) % 1;
 }
 
 /** A track's sections on the mix's clock, with the last 8 bars before each drop marked as the build-up. */
@@ -270,8 +343,10 @@ export function visualSections(c: Clip, s: TrackStructure | null | undefined, ma
 
 interface Moment {
   t: number; beat: number; level: number; low: number; mid: number; high: number; kick: number;
-  hue: number; hue2: number; main: number; incoming: number | null; spectrum: Float32Array;
+  hue: number; hue2: number; /** How colourful the artwork is (1 = fully; it scales every colour's saturation). */ sat: number;
+  main: number; incoming: number | null; spectrum: Float32Array;
   intensity: number; kind: SectionKind; build: number; dropHit: number; preDrop: boolean; phrase: number; style: VisualStyle;
+  /** How loud it is now (0…1, falling slowly), whatever the section is called. */ loud: number;
 }
 
 type Ctx = OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
@@ -285,8 +360,19 @@ export class VisualPainter {
   private hasPrev = false;
   private bloomCanvas: OffscreenCanvas;
   private smooth = new Float32Array(BANDS);
+  /** The level, falling slowly (for how lively the picture is), and the frame it was last updated for. */
+  private energy = 0;
+  private energyFrame = -10;
+  /** How far the tunnel has travelled (beats × speed, summed, so a change of speed does not make it jump). */
+  private travel = 0;
+  private travelBeat: number | null = null;
   private lastFrame = -10;
   private flashes: number[] = [];
+  /** Shock waves (drops, the first beat of a bar in a loud part): when, how strong, and their particles' seed. */
+  private impacts: { t: number; strong: number; seed: number }[] = [];
+  private lastBar = -1;
+  /** Each track's artwork, small and blurred, for the glow behind everything. */
+  private glows = new Map<TrackVisual, OffscreenCanvas | null>();
   private scenes: VisualStyle[] = [];
   private sceneState: { dropKey: string | null; since: number; dropCount: number } = { dropKey: null, since: 0, dropCount: 0 };
 
@@ -308,7 +394,11 @@ export class VisualPainter {
     return v % 1;
   }
 
+  /** Saturation of everything drawn for the current frame (the artwork's colourfulness). */
+  private satScale = 1;
+
   color(hue: number, s: number, b: number, a = 1) {
+    s *= this.satScale;
     const hh = (((hue % 1) + 1) % 1) * 6;
     const i = Math.trunc(hh) % 6, f = hh - Math.floor(hh);
     b = Math.min(1, Math.max(0, b)); s = Math.min(1, Math.max(0, s));
@@ -324,39 +414,58 @@ export class VisualPainter {
     let main = 0;
     this.tracks.forEach((tr, i) => { if (tr.landing <= t) main = i; });
     const incoming = main + 1 < this.tracks.length && this.tracks[main + 1].start <= t ? main + 1 : null;
-    const hues = (k: number): [number, number] => {
-      const tr = this.tracks[k];
-      if (tr.palette.length) return [tr.palette[0], tr.palette.length > 1 ? tr.palette[1] : (tr.palette[0] + 0.33) % 1];
-      return [tr.hue, (tr.hue + 0.33) % 1];
+    // The colours: the artwork's two main colours (the second, if it has only one, a near neighbour of it), as
+    // saturated as the artwork is; without artwork the track's colour in the timeline.
+    const hues = (k: number): [number, number, number] => {
+      const tr = this.tracks[k], p = tr.palette;
+      if (p.length) return [p[0].h, p.length > 1 ? p[1].h : (p[0].h + 0.06) % 1, Math.min(1, Math.max(0.1, p[0].s / 0.55))];
+      return [tr.hue, (tr.hue + 0.33) % 1, 1];
     };
-    let [hue, hue2] = this.tracks.length ? hues(main) : [0.6, 0.9];
+    let [hue, hue2, sat] = this.tracks.length ? hues(main) : [0.6, 0.9, 1];
     if (incoming != null) {
       const a = this.tracks[incoming].start, b = Math.max(a + 0.01, this.tracks[incoming].landing);
       const x = Math.min(1, Math.max(0, (t - a) / (b - a)));
-      const [h1, h2] = hues(incoming);
-      hue = this.mixHue(hue, h1, x); hue2 = this.mixHue(hue2, h2, x);
+      const [h1, h2, s1] = hues(incoming);
+      hue = this.mixHue(hue, h1, x); hue2 = this.mixHue(hue2, h2, x); sat += (s1 - sat) * x;
     }
     const ff = this.fx.frame(f) ?? silentFrame;
     for (let i = 0; i < BANDS; i++) this.smooth[i] = Math.max(i < ff.spectrum.length ? ff.spectrum[i] : 0, this.smooth[i] - 0.035);
+    // The section of each track that is heard now: the main one, and in a transition the other one too (the
+    // incoming track before it takes over, the previous one until it ends). The liveliest of them leads, so a
+    // transition into a track's quiet intro does not calm the picture while the other is still at its drop.
+    const beatSec = 60 / Math.max(1, this.tempo.bpm(ref));
+    const heard = [main];
+    if (incoming != null) heard.push(incoming);
+    if (main > 0 && t < this.tracks[main - 1].end) heard.push(main - 1);
     let kind: SectionKind = 'drop';
-    let build = 0, dropHit = 0, preDrop = false, intensity = 0.75;
-    const sec = this.tracks.length ? this.tracks[main].sections.find(x => x.start <= t && t < x.end) : undefined;
-    if (sec) {
-      kind = sec.kind;
-      const beatSec = 60 / Math.max(1, this.tempo.bpm(ref));
-      intensity = sec.kind === 'drop' ? 1 : sec.kind === 'breakdown' ? 0.3 : 0.4;
-      if (sec.build) {
-        build = Math.min(1, Math.max(0, (t - sec.start) / Math.max(0.01, sec.end - sec.start)));
-        intensity = 0.4 + 0.5 * build;
-        preDrop = sec.end - t < beatSec;
+    let build = 0, dropHit = 0, preDrop = false, intensity = this.tracks.length ? -1 : 0.75;
+    for (const k of heard) {
+      const sec = this.tracks[k]?.sections.find(x => x.start <= t && t < x.end);
+      let i = 0.75, b = 0, pd = false, dh = 0;
+      if (sec) {
+        i = sec.kind === 'drop' ? 1 : sec.kind === 'breakdown' ? 0.3 : 0.4;
+        if (sec.build) {
+          b = Math.min(1, Math.max(0, (t - sec.start) / Math.max(0.01, sec.end - sec.start)));
+          i = 0.4 + 0.5 * b;
+          pd = sec.end - t < beatSec;
+        }
+        if (sec.kind === 'drop') dh = Math.max(0, 1 - (t - sec.start) / (2 * beatSec));
       }
-      if (sec.kind === 'drop') dropHit = Math.max(0, 1 - (t - sec.start) / (2 * beatSec));
+      if (i > intensity) { intensity = i; kind = sec?.kind ?? 'drop'; build = b; preDrop = pd; dropHit = dh; }
     }
+    // What is heard counts too: the sections are an estimate, and loud music keeps the picture lively whatever its
+    // label (the level is scaled so that ~1 is the loud part of the mix).
+    if (f !== this.energyFrame + 1) this.energy = ff.level;
+    this.energyFrame = f;
+    this.energy = Math.max(ff.level, this.energy - 1 / (this.o.fps * 0.8));
+    const loud = Math.min(1, Math.max(0, (this.energy - 0.45) / 0.4));
+    intensity = Math.max(intensity, 0.4 + 0.6 * loud);
+    if (loud > 0.5) preDrop = false;
     intensity = Math.min(1, intensity * (0.6 + 0.5 * ff.level));
     const phrase = Math.floor(beat / 32);
     const style = this.o.style === 'auto' ? this.autoScene(phrase) : this.o.style;
-    return { t, beat, level: ff.level, low: ff.low, mid: ff.mid, high: ff.high, kick: ff.kick, hue, hue2, main, incoming,
-      spectrum: this.smooth, intensity, kind, build, dropHit, preDrop, phrase, style };
+    return { t, beat, level: ff.level, low: ff.low, mid: ff.mid, high: ff.high, kick: ff.kick, hue, hue2, sat, main, incoming,
+      spectrum: this.smooth, intensity, kind, build, dropHit, preDrop, phrase, style, loud };
   }
 
   private autoScene(phrase: number): VisualStyle {
@@ -396,16 +505,23 @@ export class VisualPainter {
 
   /** Draws frame f into this.canvas. */
   draw(f: number) {
-    if (Math.abs(f - this.lastFrame) > 2) { this.hasPrev = false; this.flashes = []; }
+    if (Math.abs(f - this.lastFrame) > 2) { this.hasPrev = false; this.flashes = []; this.impacts = []; this.travelBeat = null; this.lastBar = -1; }
     this.lastFrame = f;
     const m = this.moment(f);
+    this.satScale = m.sat;
     const ctx = this.ctx, w = this.w, h = this.h;
     ctx.save();
     // y-up like CoreGraphics.
     ctx.setTransform(1, 0, 0, -1, 0, h);
     this.background(ctx, m);
+    this.artGlow(ctx, m);
     this.feedback(ctx, m);
+    this.noteImpacts(m);
+    // The picture shakes a little on a shock wave.
+    const [sx, sy] = this.shake(m);
+    ctx.translate(sx, sy);
     ctx.globalCompositeOperation = 'lighter';
+    this.drawImpacts(ctx, m);
     switch (m.style) {
       case 'pulse': case 'auto': this.pulse(ctx, m); break;
       case 'tunnel': this.tunnel(ctx, m); break;
@@ -425,6 +541,7 @@ export class VisualPainter {
     ctx.save();
     ctx.setTransform(1, 0, 0, -1, 0, h);
     this.flash(ctx, m);
+    this.strobe(ctx, m);
     this.vignette(ctx);
     ctx.restore();
     if (this.o.showTrackInfo) this.trackInfo(m);
@@ -490,6 +607,109 @@ export class VisualPainter {
     ctx.fillRect(0, 0, this.w, this.h);
   }
 
+  /** The artwork, blurred and dim, filling the back (both covers during a transition), brighter with the music. */
+  private artGlow(ctx: Ctx, m: Moment) {
+    if (m.preDrop || !this.tracks.length) return;
+    const layer = (k: number, a: number) => {
+      const tr = this.tracks[k];
+      if (!tr.artwork || a <= 0.004) return;
+      let g = this.glows.get(tr);
+      if (g === undefined) {
+        g = null;
+        try {
+          const c = new OffscreenCanvas(64, 36), cc = c.getContext('2d')!;
+          cc.filter = 'blur(3px)';
+          const sc = Math.max(80 / tr.artwork.width, 52 / tr.artwork.height);
+          cc.drawImage(tr.artwork, 32 - tr.artwork.width * sc / 2, 18 - tr.artwork.height * sc / 2, tr.artwork.width * sc, tr.artwork.height * sc);
+          g = c;
+        } catch { /* not drawable */ }
+        this.glows.set(tr, g);
+      }
+      if (!g) return;
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.imageSmoothingQuality = 'high';
+      // Slowly breathing in size, and a little on the kick.
+      const z = 1.08 + 0.04 * Math.sin(m.t * 0.35) + 0.05 * m.kick * m.intensity;
+      ctx.translate(this.w / 2, this.h / 2);
+      ctx.scale(z, -z);
+      ctx.drawImage(g, -this.w / 2, -this.h / 2, this.w, this.h);
+      ctx.restore();
+    };
+    const base = (0.1 + 0.18 * m.intensity + 0.1 * m.kick * m.intensity) * (m.kind === 'breakdown' ? 0.8 : 1);
+    if (m.incoming != null) {
+      const tr = this.tracks[m.incoming];
+      const x = Math.min(1, Math.max(0, (m.t - tr.start) / Math.max(0.01, tr.landing - tr.start)));
+      layer(m.main, base * (1 - x));
+      layer(m.incoming, base * x);
+    } else layer(m.main, base);
+  }
+
+  /** Starts a shock wave on a drop, and on the first beat of each bar while it is loud. */
+  private noteImpacts(m: Moment) {
+    this.impacts = this.impacts.filter(x => m.t - x.t < 1.4);
+    const bar = Math.floor(m.beat / 4 + 1e-6);
+    const newBar = bar !== this.lastBar && this.lastBar >= 0;
+    this.lastBar = bar;
+    const last = this.impacts[this.impacts.length - 1];
+    if (m.dropHit > 0.9 && (!last || m.t - last.t > 1)) this.impacts.push({ t: m.t, strong: 1, seed: bar * 7919 + 13 });
+    else if (newBar && (m.kind === 'drop' || m.loud > 0.75) && m.intensity > 0.75 && !m.preDrop && (!last || m.t - last.t > 0.5)) {
+      this.impacts.push({ t: m.t, strong: 0.45 + 0.35 * m.loud * (bar % 4 === 0 ? 1 : 0.5), seed: bar * 7919 + 13 });
+    }
+  }
+
+  private shake(m: Moment): [number, number] {
+    let x = 0, y = 0;
+    for (const im of this.impacts) {
+      const a = (m.t - im.t) / 0.35;
+      if (a < 0 || a >= 1) continue;
+      const k = im.strong * this.h * 0.012 * (1 - a) * (1 - a);
+      x += k * Math.sin(m.t * 83 + im.seed); y += k * Math.cos(m.t * 71 + im.seed * 0.7);
+    }
+    return [x, y];
+  }
+
+  /** Expanding rings in the artwork's colours, with sparks flying out. */
+  private drawImpacts(ctx: Ctx, m: Moment) {
+    const w = this.w, h = this.h, cx = w / 2, cy = h / 2, R = Math.hypot(w, h) / 2;
+    for (const im of this.impacts) {
+      const age = m.t - im.t, a = age / 1.2;
+      if (a < 0 || a >= 1) continue;
+      const out = 1 - Math.pow(1 - a, 3);
+      for (const [lag, hue] of [[0, m.hue2], [0.08, m.hue]] as const) {
+        const b = Math.max(0, a - lag);
+        if (b <= 0) continue;
+        const r = R * (0.08 + 0.95 * (1 - Math.pow(1 - b, 3)));
+        ctx.strokeStyle = this.color(hue, 0.7, 1, (1 - b) * 0.85 * im.strong);
+        ctx.lineWidth = h * (0.004 + 0.028 * (1 - b)) * im.strong;
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+      }
+      // Sparks: the same every time for the same moment (export and preview alike).
+      let seed = im.seed >>> 0;
+      const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
+      const count = Math.round(36 * im.strong);
+      for (let i = 0; i < count; i++) {
+        const ang = rnd() * Math.PI * 2, sp = 0.35 + 0.75 * rnd(), len = h * (0.01 + 0.04 * rnd());
+        const d = R * sp * out;
+        const x = cx + Math.cos(ang) * d, y = cy + Math.sin(ang) * d;
+        ctx.strokeStyle = this.color(i % 3 === 0 ? m.hue : m.hue2, 0.35, 1, (1 - a) * im.strong);
+        ctx.lineWidth = h * 0.004;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - Math.cos(ang) * len * (1 - a), y - Math.sin(ang) * len * (1 - a)); ctx.stroke();
+      }
+    }
+  }
+
+  /** Before a drop the picture flickers faster and brighter (eighths, then sixteenths), then goes dark. */
+  private strobe(ctx: Ctx, m: Moment) {
+    if (m.preDrop || m.build < 0.55) return;
+    const rate = m.build > 0.85 ? 4 : 2;
+    const ph = m.beat * rate - Math.floor(m.beat * rate);
+    if (ph > 0.18) return;
+    const a = (0.05 + 0.2 * (m.build - 0.55) / 0.45) * (1 - ph / 0.18);
+    ctx.fillStyle = this.color(m.hue2, 0.2, 1, a);
+    ctx.fillRect(0, 0, this.w, this.h);
+  }
+
   private vignette(ctx: Ctx) {
     const w = this.w, h = this.h;
     const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.hypot(w, h) / 2);
@@ -523,7 +743,7 @@ export class VisualPainter {
       const v = m.spectrum[b];
       const a = i / bars * 2 * Math.PI + Math.PI / 2 + m.beat * 0.02;
       const len = h * 0.02 + h * 0.22 * v * v * (0.5 + 0.5 * m.intensity);
-      ctx.strokeStyle = this.color(m.hue + b / nb * 0.2, 0.75, 1, 0.45 + 0.5 * v);
+      ctx.strokeStyle = this.color(this.mixHue(m.hue, m.hue2, b / nb), 0.75, 1, 0.45 + 0.5 * v);
       ctx.lineWidth = Math.max(2, 2 * Math.PI * r / bars * 0.55);
       ctx.beginPath();
       ctx.moveTo(cx + Math.cos(a) * r * 1.06, cy + Math.sin(a) * r * 1.06);
@@ -570,8 +790,12 @@ export class VisualPainter {
 
   private tunnel(ctx: Ctx, m: Moment) {
     const w = this.w, h = this.h, cx = w / 2, cy = h / 2;
-    const speed = m.kind === 'drop' ? 1 : (m.build > 0 ? 0.5 + 1.5 * m.build : 0.25);
-    const travel = m.beat * speed;
+    const speed = m.kind === 'drop' || m.loud > 0.6 ? 1 : (m.build > 0 ? 0.5 + 1.5 * m.build : 0.25 + 0.5 * m.loud);
+    // Summed, so a change of speed (a new section) does not make the shapes jump.
+    if (this.travelBeat == null || Math.abs(m.beat - this.travelBeat) > 2) this.travel = m.beat * speed;
+    else this.travel += (m.beat - this.travelBeat) * speed;
+    this.travelBeat = m.beat;
+    const travel = this.travel;
     const phase = travel - Math.floor(travel);
     const n = 16, bar = Math.floor(m.beat / 4);
     const sides = m.phrase % 2 === 0 ? 4 : 6;
@@ -579,7 +803,9 @@ export class VisualPainter {
       const depth = (k + phase) / n;
       const size = Math.pow(depth, 2.2) * Math.max(w, h) * 1.3;
       if (size <= 4) continue;
-      const rot = (m.beat * 0.06 + k * 0.1 + bar * 0.35) * (m.phrase % 2 === 0 ? 1 : -1);
+      // Each shape keeps its colour and turn as it comes closer: the artwork's two colours, one after the other.
+      const id = k - Math.floor(travel);
+      const rot = (m.beat * 0.06 + id * 0.1 + bar * 0.35) * (m.phrase % 2 === 0 ? 1 : -1);
       const band = m.spectrum[Math.min(m.spectrum.length - 1, Math.trunc(k * m.spectrum.length / n))];
       ctx.beginPath();
       for (let s = 0; s <= sides; s++) {
@@ -587,7 +813,10 @@ export class VisualPainter {
         const x = cx + Math.cos(a) * size / 2, y = cy + Math.sin(a) * size / 2;
         if (s === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       }
-      ctx.strokeStyle = this.color(m.hue + k * 0.025, 0.8, 1, depth * (0.2 + 0.8 * band) * (0.4 + 0.6 * m.intensity));
+      const hue = ((id % 2) + 2) % 2 === 0 ? m.hue : m.hue2;
+      // The nearest shapes light up on the kick.
+      const hit = m.kick * m.intensity * Math.max(0, depth - 0.55) * 2.2;
+      ctx.strokeStyle = this.color(hue, 0.85 - 0.4 * Math.min(1, hit), 1, depth * (0.25 + 0.75 * band) * (0.45 + 0.55 * m.intensity) + 0.5 * hit);
       ctx.lineWidth = h * 0.004 + h * 0.018 * depth * (0.3 + m.kick * m.intensity);
       ctx.stroke();
     }
@@ -632,9 +861,9 @@ export class VisualPainter {
       const v = m.spectrum[b];
       const bh = h * 0.02 + h * 0.42 * v * v;
       const x = left + b * bw;
-      ctx.fillStyle = this.color(m.hue + b / nb * 0.3, 0.75, 1, 0.9);
+      ctx.fillStyle = this.color(this.mixHue(m.hue, m.hue2, b / nb), 0.75, 1, 0.9);
       ctx.fillRect(x + bw * 0.12, baseY, bw * 0.76, bh);
-      ctx.fillStyle = this.color(m.hue + b / nb * 0.3, 0.75, 1, 0.16);
+      ctx.fillStyle = this.color(this.mixHue(m.hue, m.hue2, b / nb), 0.75, 1, 0.16);
       ctx.fillRect(x + bw * 0.12, baseY - bh * 0.35 - h * 0.01, bw * 0.76, bh * 0.35);
     }
     const beatInBar = ((Math.floor(m.beat) % 4) + 4) % 4;
@@ -791,13 +1020,17 @@ export class VisualPainter {
   private trackInfo(m: Moment) {
     if (!this.tracks.length) return;
     const ctx = this.ctx, w = this.w, h = this.h;
-    const tr = this.tracks[m.main];
-    const since = m.t - tr.landing;
+    // The card of the last track whose card time has come (it may be before or after the track takes over).
+    const at = (k: number) => this.tracks[k].cardAt ?? this.tracks[k].landing;
+    let ci = 0;
+    this.tracks.forEach((_, k) => { if (at(k) <= m.t) ci = k; });
+    const tr = this.tracks[ci];
+    const since = m.t - at(ci);
     const pad = h * 0.035;
     const set = this.o.trackInfo ?? defaultTrackInfo;
-    // How long the name stays up: as set, or until just before the next track takes over (at least 4 s).
-    const next = this.tracks[m.main + 1]?.landing ?? tr.end;
-    const shown = set.style === 'caption' ? 0 : set.seconds > 0 ? set.seconds : Math.max(4, next - tr.landing - 0.3);
+    // How long the name stays up: as set, or until just before the next card (at least 4 s).
+    const next = ci + 1 < this.tracks.length ? at(ci + 1) : tr.end;
+    const shown = set.style === 'caption' ? 0 : set.seconds > 0 ? Math.min(set.seconds, Math.max(2, next - at(ci) - 0.2)) : Math.max(4, next - at(ci) - 0.3);
     ctx.save();
     ctx.textBaseline = 'alphabetic';
     if (since >= 0 && since < shown) {
@@ -822,7 +1055,7 @@ export class VisualPainter {
         const x = pad + slide, y = h - pad - cardH;
         ctx.fillStyle = `rgba(0,0,0,${0.6 * a})`;
         ctx.beginPath(); ctx.roundRect(x, y, cardW, cardH, h * 0.015); ctx.fill();
-        ctx.fillStyle = this.color(m.hue, 0.8, 1, a);
+        ctx.fillStyle = this.color(tr.palette[0]?.h ?? tr.hue, 0.8, 1, a);
         ctx.fillRect(x, y + h * 0.012, h * 0.006, cardH - h * 0.024);
         const ax = x + pad / 2, ay = y + pad / 2 + (inner - art) / 2;
         if (art > 0) {

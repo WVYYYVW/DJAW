@@ -476,7 +476,7 @@
  "Size": "サイズ",
  "Show artwork, title and artist when each track starts": "曲が変わるたびにジャケット・曲名・アーティストを表示",
  "Show the mix name at the start": "最初にミックス名を表示",
- "The visuals follow the mix’s spectrum, kicks and beat grid, use each track’s colour, and show the artwork set in Track Info. Audio is AAC 320 kbps.": "映像は曲の音（スペクトラム・低音のキック）とビートのグリッドに合わせて動き、色は各曲の色、中央やカードには「曲の情報」で設定したジャケットを使います。音声は AAC 320kbps で入ります。",
+ "The visuals follow the mix’s spectrum, kicks and beat grid, take their colours from each track’s artwork (the track’s colour if it has none), and show the artwork set in Track Info. Audio is AAC 320 kbps.": "映像は曲の音（スペクトラム・低音のキック）とビートのグリッドに合わせて動き、色は各曲のジャケットの色（ジャケットがなければ曲の色）、中央やカードには「曲の情報」で設定したジャケットを使います。音声は AAC 320kbps で入ります。",
  "elapsed {0}": "経過 {0}",
  " · preparing…": "・準備中…",
  " · estimating…": "・残り時間を計算中…",
@@ -1258,5 +1258,17 @@
  "How long it stays up": "表示する長さ",
  "After the card goes, keep the name small in the corner": "カードが消えた後、曲名を画面の隅に小さく残す",
  "Keep a small caption": "後に小さく残す",
- "Track names": "曲名の表示"
+ "Track names": "曲名の表示",
+ "Start of the transition": "つなぎの始まり",
+ "Where the track takes over": "曲が切り替わる所",
+ "End of the transition": "つなぎの終わり",
+ "Name card in the video": "映像の曲名カード",
+ "When the card comes in (each track can move it in the Track tab)": "曲名カードが出るタイミング（曲ごとに「曲」タブでずらせます）",
+ "Comes in at": "出るタイミング",
+ "As set": "設定どおり",
+ "{0}{1} bar{2}": "{0}{1}小節",
+ "{0}{1} beat{2}": "{0}{1}拍",
+ "Reset": "戻す",
+ "Comes in at {0} in the mix": "ミックスの {0} に出ます",
+ "Play from just before the card": "カードが出る少し前から再生"
 }

@@ -589,6 +589,21 @@ const check = (name, ok, detail) => { results.push({ name, ok: !!ok, detail }); 
     await ev(() => { window.djaw.exportVideo = false; window.djaw.showExport = false; window.djaw.changed(); });
     check('track names in the video: format and length can be chosen (and are kept)', infoUI.styles === 4 && infoUI.seconds.includes('0') && infoSet.style === 'center' && infoSet.seconds === 0 && infoSaved?.style === 'center' && infoSaved?.seconds === 0, { infoUI, infoSet, infoSaved });
 
+    // When the card comes in: the setting (start / middle / end of the transition) and each track's own offset.
+    const cardTiming = await ev(() => {
+      const s = window.djaw, c = s.playableClips()[1], k = 1, beat = 60 / s.masterBPM;
+      const saved = { ...s.visualInfo };
+      const at = () => s.trackTimeline()[k].cardAt;
+      s.visualInfo = { ...saved, at: 'start' }; const atStart = at(), start = s.trackTimeline()[k].start;
+      s.visualInfo = { ...saved, at: 'switch' }; const atSwitch = at(), landing = s.trackTimeline()[k].landing;
+      s.setInfoOffset(c.id, 4); const moved = at() - atSwitch;
+      s.undo(); const back = at();
+      s.visualInfo = saved; s.changed();
+      return { atStart, start, atSwitch, landing, moved, expected: s.tempoMap.real(s.tempoMap.referenceAtReal(atSwitch) + 4 * beat) - atSwitch, back };
+    });
+    check('track card timing: setting and per-track offset', Math.abs(cardTiming.atStart - cardTiming.start) < 0.01 && Math.abs(cardTiming.atSwitch - cardTiming.landing) < 0.01
+      && Math.abs(cardTiming.moved - cardTiming.expected) < 0.01 && cardTiming.moved > 0.5 && Math.abs(cardTiming.back - cardTiming.atSwitch) < 0.01, cardTiming);
+
     // Export a WAV (the save dialog answers with a temp path).
     const wav = path.join(work, 'export.wav');
     await app.evaluate(({ ipcMain }, file) => { ipcMain.removeHandler('dialog:save'); ipcMain.handle('dialog:save', () => file); }, wav);

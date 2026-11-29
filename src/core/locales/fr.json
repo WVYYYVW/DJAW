@@ -476,7 +476,7 @@
  "Size": "Taille",
  "Show artwork, title and artist when each track starts": "Afficher pochette, titre et artiste au début de chaque morceau",
  "Show the mix name at the start": "Afficher le nom du mix au début",
- "The visuals follow the mix’s spectrum, kicks and beat grid, use each track’s colour, and show the artwork set in Track Info. Audio is AAC 320 kbps.": "Les visuels suivent le spectre, les kicks et la grille rythmique du mix, utilisent la couleur de chaque morceau et affichent la pochette définie dans Infos du morceau. L’audio est en AAC 320 kbit/s.",
+ "The visuals follow the mix’s spectrum, kicks and beat grid, take their colours from each track’s artwork (the track’s colour if it has none), and show the artwork set in Track Info. Audio is AAC 320 kbps.": "Les visuels suivent le spectre, les kicks et la grille de temps du mix, prennent leurs couleurs dans la pochette de chaque morceau (ou la couleur du morceau s’il n’en a pas) et affichent la pochette définie dans Infos du morceau. L’audio est en AAC 320 kbit/s.",
  "elapsed {0}": "écoulé {0}",
  " · preparing…": " · préparation…",
  " · estimating…": " · estimation…",
@@ -1258,5 +1258,17 @@
  "How long it stays up": "Durée d’affichage",
  "After the card goes, keep the name small in the corner": "Après la carte, garder le nom en petit dans le coin",
  "Keep a small caption": "Garder une petite légende",
- "Track names": "Noms des morceaux"
+ "Track names": "Noms des morceaux",
+ "Start of the transition": "Début de la transition",
+ "Where the track takes over": "Là où le morceau prend le relais",
+ "End of the transition": "Fin de la transition",
+ "Name card in the video": "Carte du titre dans la vidéo",
+ "When the card comes in (each track can move it in the Track tab)": "Quand la carte apparaît (chaque morceau peut la décaler dans l’onglet Morceau)",
+ "Comes in at": "Apparaît à",
+ "As set": "Selon le réglage",
+ "{0}{1} bar{2}": "{0}{1} mesure(s)",
+ "{0}{1} beat{2}": "{0}{1} temps",
+ "Reset": "Réinitialiser",
+ "Comes in at {0} in the mix": "Apparaît à {0} dans le mix",
+ "Play from just before the card": "Lire depuis juste avant la carte"
 }

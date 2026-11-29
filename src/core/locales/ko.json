@@ -476,7 +476,7 @@
  "Size": "크기",
  "Show artwork, title and artist when each track starts": "각 곡이 시작할 때 아트워크, 제목, 아티스트 표시",
  "Show the mix name at the start": "시작할 때 믹스 이름 표시",
- "The visuals follow the mix’s spectrum, kicks and beat grid, use each track’s colour, and show the artwork set in Track Info. Audio is AAC 320 kbps.": "비주얼은 믹스의 스펙트럼, 킥, 비트 그리드를 따라가고 각 곡의 색을 쓰며, 곡 정보에서 설정한 아트워크를 보여 줍니다. 오디오는 AAC 320 kbps.",
+ "The visuals follow the mix’s spectrum, kicks and beat grid, take their colours from each track’s artwork (the track’s colour if it has none), and show the artwork set in Track Info. Audio is AAC 320 kbps.": "영상은 믹스의 스펙트럼·킥·비트 그리드에 맞춰 움직이고, 색은 각 곡의 아트워크에서 가져오며(아트워크가 없으면 곡의 색), ‘곡 정보’에서 설정한 아트워크를 보여 줍니다. 오디오는 AAC 320kbps입니다.",
  "elapsed {0}": "경과 {0}",
  " · preparing…": " · 준비 중…",
  " · estimating…": " · 추정 중…",
@@ -1258,5 +1258,17 @@
  "How long it stays up": "표시 시간",
  "After the card goes, keep the name small in the corner": "카드가 사라진 뒤 곡명을 화면 구석에 작게 남김",
  "Keep a small caption": "작은 자막 남기기",
- "Track names": "곡명 표시"
+ "Track names": "곡명 표시",
+ "Start of the transition": "전환 시작",
+ "Where the track takes over": "곡이 바뀌는 지점",
+ "End of the transition": "전환 끝",
+ "Name card in the video": "영상의 곡명 카드",
+ "When the card comes in (each track can move it in the Track tab)": "곡명 카드가 나오는 타이밍(곡마다 ‘곡’ 탭에서 조정 가능)",
+ "Comes in at": "나오는 타이밍",
+ "As set": "설정대로",
+ "{0}{1} bar{2}": "{0}{1}마디",
+ "{0}{1} beat{2}": "{0}{1}박",
+ "Reset": "되돌리기",
+ "Comes in at {0} in the mix": "믹스의 {0}에 나옵니다",
+ "Play from just before the card": "카드가 나오기 조금 전부터 재생"
 }
