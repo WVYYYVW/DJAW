@@ -95,13 +95,14 @@ function Preview({ win }: { win: Window }) {
     };
   }, [win]);
   return (
-    <div id="djaw-visuals-root" style={{ display: 'flex', flexDirection: 'column', height: '100vh', background: '#000', color: '#ddd', font: '13px "Yu Gothic UI", "Segoe UI", system-ui, sans-serif' }}>
+    <div id="djaw-visuals-root" style={{ display: 'flex', flexDirection: 'column', height: '100vh', overflow: 'hidden', background: '#000', color: '#ddd', font: '13px "Yu Gothic UI", "Segoe UI", system-ui, sans-serif' }}>
       <div style={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
         onDoubleClick={() => toggleFullScreen(win)} title={full ? '' : L('ダブルクリックで全画面', 'Double-click for full screen')}>
         {/* Fills the window (also when it is maximized with the title bar's button), letterboxed at 16:9. */}
         <canvas ref={canvas} width={960} height={540} style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
       </div>
-      {!full && <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: 10, background: '#111' }}>
+      {/* The controls wrap onto more lines in a narrow window (the picture gets the rest; nothing scrolls). */}
+      {!full && <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 12px', padding: 10, background: '#111' }}>
         <label>{L('映像', 'Visuals')}{' '}
           <select value={s.visualStyle} onChange={e => { s.visualStyle = e.target.value as VisualStyle; s.changed(); }} style={{ maxWidth: 380 }}>
             {visualStyles.map(v => <option key={v} value={v}>{VisualStyles.title(v)}</option>)}
