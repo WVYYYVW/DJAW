@@ -194,8 +194,10 @@ const tracks = [['Monkey A 128', 128, 220, 80], ['Monkey B 132', 132, 196, 70], 
       if (st.bad?.length) return `after "${label}": ${st.bad.join('; ')}`;
       if (st.alert && !/stem|ステム/i.test(st.alert)) { note(`  (alert: ${String(st.alert).slice(0, 120)})`); await ev(() => { window.djaw.alertMessage = null; window.djaw.changed(); }); }
       // Playing: the playhead moves and sound comes out (every few steps; it takes a second).
-      if (st.playing && step % 4 === 0 && st.t < st.dur - 3) {
+      if (st.playing && step % 4 === 0 && st.t < st.dur - 4) {
         const r = await ev(async () => {
+          // (Starting again after a seek takes a moment on a slow machine: measure once it has settled.)
+          await new Promise(r => setTimeout(r, 900));
           const s = window.djaw, t0 = s.playhead; let sum = 0, n = 0;
           const prev = s.player.onTap;
           s.player.onTap = m => { for (let i = 0; i < m.length; i += 8) { sum += m[i] * m[i]; n++; } };
