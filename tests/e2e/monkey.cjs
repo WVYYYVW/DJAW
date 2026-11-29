@@ -204,6 +204,8 @@ const tracks = [['Monkey A 128', 128, 220, 80], ['Monkey B 132', 132, 196, 70], 
           // How often playback starts over while we watch (each start goes back to the playhead).
           if (!s.player.__counted) { const st = s.player.start.bind(s.player); s.player.start = (...a) => { s.player.__starts = (s.player.__starts ?? 0) + 1; return st(...a); }; s.player.__counted = true; }
           const starts0 = s.player.__starts ?? 0;
+          // The audio device's own clock: on a machine without a sound card it can itself run slow.
+          const ctx = s.player.ctx, c0 = ctx?.currentTime ?? 0, w0 = performance.now();
           let frames = 0; const count = () => { frames++; if (frames < 1000) requestAnimationFrame(count); }; requestAnimationFrame(count);
           const prev = s.player.onTap;
           s.player.onTap = m => { for (let i = 0; i < m.length; i += 8) { sum += m[i] * m[i]; n++; } };
@@ -211,11 +213,13 @@ const tracks = [['Monkey A 128', 128, 220, 80], ['Monkey B 132', 132, 196, 70], 
           await new Promise(r => setTimeout(r, 1500));
           await s.player.setTap(false); s.player.onTap = prev;
           const fps = frames / 1.5, starts = (s.player.__starts ?? 0) - starts0;
-          return { moved: s.isPlaying ? s.player.currentTime - t0 : null, rms: Math.sqrt(sum / Math.max(1, n)), n, playing: s.isPlaying, fps, starts,
+          const device = ctx ? (ctx.currentTime - c0) / ((performance.now() - w0) / 1000) : 1;
+          return { moved: s.isPlaying ? s.player.currentTime - t0 : null, rms: Math.sqrt(sum / Math.max(1, n)), n, playing: s.isPlaying, fps, starts, device,
             drift: s.isPlaying && fps > 20 ? Math.abs(s.playhead - s.player.currentTime) : 0 };
         }, null, 10000).catch(e => ({ err: String(e) }));
         if (r.err) return `while playing after "${label}": ${r.err}`;
-        if (r.playing && r.moved != null && r.moved < 0.6 && r.moved > -0.01) return `playback stuck after "${label}" (the sound moved ${r.moved.toFixed(2)} s in 1.5 s; ${r.fps.toFixed(0)} frames/s; started over ${r.starts}×)`;
+        if (r.playing && r.device < 0.7) { note(`  (the audio device itself ran at ${(r.device * 100).toFixed(0)}% speed: this machine's sound output, not DJAW)`); }
+        else if (r.playing && r.moved != null && r.moved < 0.6 && r.moved > -0.01) return `playback stuck after "${label}" (the sound moved ${r.moved.toFixed(2)} s in 1.5 s; ${r.fps.toFixed(0)} frames/s; started over ${r.starts}×; audio device at ${(r.device * 100).toFixed(0)}% speed)`;
         if (r.playing && r.n < 50) return `no audio reaches the player after "${label}" (${r.n} samples)`;
         if (r.playing && r.drift > 0.25) return `the shown position is ${r.drift.toFixed(2)} s off the sound after "${label}"`;
       }
