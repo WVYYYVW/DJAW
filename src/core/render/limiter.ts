@@ -99,7 +99,7 @@ export class Yield {
   /** Deepest turn-down of the yielding track since the last read (for tests). */
   minGain = 1;
 
-  constructor(readonly sampleRate: number, ceilingDb = -0.5, lookaheadMs = 3, releaseMs = 80, floorDb = -12) {
+  constructor(readonly sampleRate: number, ceilingDb = -0.5, lookaheadMs = 3, releaseMs = 80, floorDb = -18) {
     this.ceiling = Math.pow(10, ceilingDb / 20);
     this.floor = Math.pow(10, floorDb / 20);
     this.lookahead = Math.max(1, Math.round((sampleRate * lookaheadMs) / 1000));

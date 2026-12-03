@@ -150,6 +150,9 @@ class Voice {
   /** Key lock off (and no key shift): the speed change by resampling, the pitch following (no time-stretch). */
   private readonly vinyl: Vinyl | null;
   private x = 0;
+  /** The peak level of the audio going into the time-stretch lately (held, then let go slowly): see `restorePeaks`. */
+  private inPeak = 0;
+  private inPeakHold = 0;
   private volume: number | null = null;
   private lastDelay = -1;
   private readonly L = new Float32Array(MAX_BLOCK);
@@ -236,9 +239,40 @@ class Voice {
     const inN = Math.floor(this.acc);
     this.acc -= inN;
     const st = this.stretcher;
-    this.read(this.pos, inN, st.input(0, inN), st.input(1, inN));
+    const iL = st.input(0, inN), iR = st.input(1, inN);
+    this.read(this.pos, inN, iL, iR);
     this.pos += inN;
+    let p = 0;
+    for (let i = 0; i < inN; i++) { const a = Math.abs(iL[i]), b = Math.abs(iR[i]); if (a > p) p = a; if (b > p) p = b; }
+    this.trackPeak(p, inN);
     st.process(inN, n, this.L, this.R);
+    this.restorePeaks(n);
+  }
+
+  /** Input peak: held for ~0.2 s (longer than the stretch's latency), then falling ~12 dB a second. */
+  private trackPeak(p: number, frames: number) {
+    if (p >= this.inPeak) { this.inPeak = p; this.inPeakHold = Math.round(this.sr * 0.2); return; }
+    if (this.inPeakHold > 0) { this.inPeakHold -= frames; return; }
+    this.inPeak = Math.max(p, this.inPeak * Math.pow(10, -12 / 20 * frames / this.sr));
+  }
+
+  /**
+   * The time-stretch (a phase vocoder) rebuilds the sound from its spectrum and loses the phase relations a mastering
+   * limiter had set: on a loud, limited track the peaks grow by up to ~9 dB while the loudness stays the same. The master
+   * limiter then had to turn the whole track down by several dB — a track got clearly quieter the moment its speed
+   * changed (a tempo change, a transition). Here the stretched audio is held to the peak level the track itself had,
+   * with a soft knee, so it keeps its loudness and its peaks.
+   */
+  private restorePeaks(n: number) {
+    const P = this.inPeak;
+    if (!(P > 0.05)) return;
+    const T = P * 0.9, span = P - T;
+    const L = this.L, R = this.R;
+    for (let i = 0; i < n; i++) {
+      const l = L[i], r = R[i];
+      if (l > T) L[i] = T + span * Math.tanh((l - T) / span); else if (l < -T) L[i] = -T - span * Math.tanh((-l - T) / span);
+      if (r > T) R[i] = T + span * Math.tanh((r - T) / span); else if (r < -T) R[i] = -T - span * Math.tanh((-r - T) / span);
+    }
   }
 
   /** Chain.apply + render: n ≤ MAX_BLOCK frames, added into outL / outR. */
@@ -344,7 +378,7 @@ export class RenderSession {
   private readonly limiter: Limiter | null;
   /** Before the limiter: the track not leading a transition gives way (limiter.ts: Yield). */
   private readonly yielder: Yield | null;
-  /** When each track takes over from the one before (Automation.switchTime). */
+  /** When each track takes over from the one before, for the levels (Automation.leadTime). */
   private switches: number[];
   private primed = false;
   readonly startFrame: number;
@@ -380,7 +414,7 @@ export class RenderSession {
     this.renderFrame = this.startFrame;
     this.limiter = o.limit === false ? null : new Limiter(o.sampleRate);
     this.yielder = o.limit === false ? null : new Yield(o.sampleRate);
-    this.switches = o.clips.map((_, i) => Automation.switchTime(o.clips, i, o.master));
+    this.switches = o.clips.map((_, i) => Automation.leadTime(o.clips, i, o.master));
     for (const i of o.indices ?? o.clips.map((_, k) => k)) {
       if (i < 0 || i >= o.clips.length) continue;
       const c = o.clips[i];
@@ -565,7 +599,7 @@ export class RenderSession {
     if (ls.length !== this.layerSessions.length || (ls.length && RenderSession.structureKey(ls, master) !== this.layerKey)) return false;
     this.clips = clips;
     this.ends = clips.map(c => clipEnd(c, master));
-    this.switches = clips.map((_, i) => Automation.switchTime(clips, i, master));
+    this.switches = clips.map((_, i) => Automation.leadTime(clips, i, master));
     this.layerSessions.forEach((l, k) => l.update([ls[k]], master));
     return true;
   }
