@@ -429,6 +429,26 @@ test('in a transition each track sounds as drawn: none drops out (the limiter tu
   }
 });
 
+test('kick peaks over the top are rounded off, not answered by turning the whole mix down', async () => {
+  // Two beat-matched loud tracks overlapping: a body at about −8 dBFS RMS with a short peak at ~+3 dBFS on every
+  // kick (170 BPM). A limiter alone held the whole mix down after every kick (−3…4 dB of level); the soft clipper in
+  // front of it takes the short peaks and leaves the level.
+  const { Limiter } = await import('../src/core/render/limiter');
+  const n = 20 * sr, L = new Float32Array(n), beat = Math.round(sr * 60 / 170);
+  let seed = 9;
+  for (let i = 0; i < n; i++) {
+    seed = (seed * 1103515245 + 12345) >>> 0;
+    const ph = i % beat;
+    L[i] = ((seed / 2 ** 32) * 2 - 1) * 0.4 + (ph < 6000 ? Math.tanh(4 * Math.sin(2 * Math.PI * 55 * ph / sr)) * 1.3 * Math.exp(-ph / 3000) : 0);
+  }
+  const level = (x: Float32Array) => rmsDb(x, 2, 19);
+  const lim = new Limiter(sr), out = L.slice(), R = L.slice();
+  for (let p = 0; p < n; p += 512) lim.process(out.subarray(p, p + 512), R.subarray(p, p + 512), Math.min(512, n - p));
+  const loss = level(L) - level(out);
+  assert.ok(loss < 1, `the level fell by ${loss.toFixed(2)} dB`);
+  assert.ok(peakOf(out) <= Math.pow(10, -0.5 / 20) + 1e-4, `peak ${peakOf(out)}`);
+});
+
 test('a loud track keeps its loudness when its speed changes (the stretch does not make it peak and get turned down)', async () => {
   const a = loudTrack(110, 60, 172);
   const level = async (master: number) => {

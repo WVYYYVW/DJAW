@@ -179,6 +179,11 @@ Windows では WebCodecs（H.264）＋ mp4 マルチプレクサ、または ffm
   - つなぎ中の音量（ユーザーの hff.djaw で調査）：(1) signalsmith の伸縮は音圧の高い曲のピークを最大 +9 dB にし、マスターのリミッターが曲全体を約 4 dB 下げていた（テンポ変更がつなぎと同時に始まると、出る曲がつなぎで急に小さくなる）→ `Voice.restorePeaks`：伸縮へ入れた音のピーク（0.2 秒保持、−12 dB/秒で下がる）に、伸縮後の音をソフトニー（0.9P から tanh）で収める。(2) 2 曲の合計が上限を超えるとリミッターが全体を下げていた → `limiter.ts` の `Yield`（リミッターの前段）：主役でない曲を別バス `FL/FR` に描き、はみ出す分だけその曲を下げる（最大 −18 dB、リリース 80 ms、先読み 3 ms）。主役は `Automation.leadTime`／`leadPoint`（入る曲の重みが出る曲より 0.05 以上大きくなるまで出る曲。両方フルなら出る曲のまま。`switchTime` は同点で入る曲なので別）。テスト `render.test.ts`「the leading track keeps its level」（出る曲を射影で測る）「a loud track keeps its loudness when its speed changes」
   - ライブラリへのドラッグ：ミックスの曲（folder が null）をライブラリの最上位に落とすと `moveTracksToFolder` が何もしなかった。タイムラインの曲をライブラリ（`.library-section`）までドラッグすると `dropOnLibrary`（ドラッグの編集を Undo してから removeFromMix）。テスト用に `window.djawTimeline`
 - 0.4.10（2026-12-03）：0.4.9 の `Yield`（主役でない曲だけを下げる）は削除。入る曲がはっきり大きくなった所から出る曲が −15〜20 dB にされ、つなぎエディタの表示と音が違っていた（ユーザーの hff.djaw で 8〜9 小節目から出る曲が消えた）。**描いたレーンのとおりに鳴らす**のが原則：合計のはみ出しはマスターのリミッターが全体を同じだけ下げる。`restorePeaks` は残す。テスト `render.test.ts`「each track sounds as drawn: none drops out」（出る曲の割合が小節ごとに 3 dB 以内で一定）
+- 0.4.11（2026-12-03）：ミックスの音量バランス（ユーザーの hff.djaw で測定）
+  - 重なりの沈み：テンポを合わせた音圧の高い 2 曲はキックが同時に鳴り、合計のピークが +3 dBFS 前後 → リミッターがキックのたびに全体を 3〜4 dB 下げていた。`Limiter` の前段にソフトクリップ（`knee` 0.7×上限＝約 −3.6 dBFS から tanh）で短いピークだけ丸める。テスト「kick peaks over the top are rounded off」
+  - 重なりの音量：`RenderSession.renderOwn` は曲ごとに別バッファに描いて足す。各曲の聞こえる音の強さ（`Voice.power`、0.4 秒でならす）から `blendTarget`＝√(いちばん大きい曲の強さ／合計) を全曲に同じだけ掛ける（2 曲同じなら −3 dB、片方が小さければほぼ 0。ブロック内で滑らかに）。描いたレーンの比は変わらない。重ねる曲のサブセッション（limit: false）は対象外
+  - 「曲どうしをそろえる」の目標は中央値だが `Loudness.matchCeiling`（−5 LUFS）より大きくしない
+  - オートメーションだけで合計を見積もる方式（曲の中身を見ない）は、入る曲のイントロが静かでも出る曲を −3 dB していたので不採用
 - リリースの前に E2E を Mac・Windows で通すこと（Linux のクラウドだけの確認で Mac 版が壊れていた前例あり）
 - まだ Windows 実機で確認していないもの：AAC（Media Foundation）での M4A／映像書き出し、映像プレビューの別ウィンドウ、iTunes XML の実データ
 

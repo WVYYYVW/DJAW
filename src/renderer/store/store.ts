@@ -1454,7 +1454,7 @@ export class MixStore {
     this.clips.forEach((c, i) => { const l = measure(c); if (l != null) measured.set(i, l); });
     if (!measured.size) return;
     let target = Loudness.target(this.loudnessMode);
-    if (target == null) { const s = [...measured.values()].sort((a, b) => a - b); target = s[Math.floor(s.length / 2)]; }
+    if (target == null) { const s = [...measured.values()].sort((a, b) => a - b); target = Math.min(Loudness.matchCeiling, s[Math.floor(s.length / 2)]); }
     const level = (c: Clip, l: number | null) => {
       if (l == null) return c;
       const g = Math.round(Math.min(12, Math.max(-12, target! - l)) * 10) / 10;

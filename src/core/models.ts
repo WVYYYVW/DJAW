@@ -86,12 +86,14 @@ export const Loudness = {
   detail(m: LoudnessMode) {
     switch (m) {
       case 'off': return L('曲の音量はそのまま', 'Tracks play at their own level');
-      case 'match': return L('全体の音量感は保ったまま、曲ごとの差だけをなくします', 'Evens out the tracks around their average level');
+      case 'match': return L('曲ごとの差をなくし、平均の大きさにそろえます（音圧の高すぎる曲は −5 LUFS まで下げて、重ねても割れない余裕を残します）', 'Evens out the tracks around their average level (very loud masters are brought down to −5 LUFS, leaving room to overlap them)');
       case 'lufs14': return L('配信サービスの基準くらい', 'About streaming-service level');
       case 'lufs11': return L('やや大きめ', 'A bit louder');
       case 'lufs9': return L('クラブ向けの大きめの音量（リミッターで音割れを防ぎます）', 'Club-loud (the limiter keeps it from clipping)');
     }
   },
+  /** "Match": the tracks' median, but no louder than this (two such masters overlapped would only be crushed by the limiter). */
+  matchCeiling: -5,
   target(m: LoudnessMode): number | null {
     switch (m) {
       case 'lufs14': return -14;

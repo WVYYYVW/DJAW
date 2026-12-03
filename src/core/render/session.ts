@@ -209,6 +209,8 @@ class Voice {
    */
   get stemLead() { return this.others.length && !this.vinyl ? this.stretcher.seekLength / this.sr / Math.max(0.25, this.lastRate) : 0; }
   private lastRate = 1;
+  /** This track's recent level as heard (power after its fader, smoothed over ~0.4 s): see RenderSession.blend. */
+  power = -1;
 
   /** Levels of vocals, drums, bass, melody for an automation state. */
   static stemLevels(s: AutoState) {
@@ -384,6 +386,11 @@ export class RenderSession {
   private layerKey = '';
   readonly L = new Float32Array(CHUNK);
   readonly R = new Float32Array(CHUNK);
+  /** One track at a time, before it is added to the mix (for the overlap's level). */
+  private readonly vL = new Float32Array(CHUNK);
+  private readonly vR = new Float32Array(CHUNK);
+  /** The overlap gain of the last step (both tracks of a transition turned down together): see `blendTarget`. */
+  private blend = 1;
 
   private constructor(o: SessionOptions) {
     this.sampleRate = o.sampleRate;
@@ -560,10 +567,39 @@ export class RenderSession {
       const s = fixed ?? Automation.state(this.clips, v.index, t, this.master, this.ends);
       const lead = fixed ? 0 : v.stemLead;
       const ahead = lead > 0 ? Automation.state(this.clips, v.index, this.tempo.referenceAtReal((this.renderFrame + n / 2) / sr + lead), this.master, this.ends) : null;
-      v.render(n, s, bpm, beat, 0.02, this.L, this.R, ahead);
+      if (!this.limiter) { v.render(n, s, bpm, beat, 0.02, this.L, this.R, ahead); continue; }
+      this.vL.fill(0, 0, n); this.vR.fill(0, 0, n);
+      v.render(n, s, bpm, beat, 0.02, this.vL, this.vR, ahead);
+      let e = 0;
+      for (let k = 0; k < n; k++) e += this.vL[k] * this.vL[k] + this.vR[k] * this.vR[k];
+      const p = e / (2 * n), a = 1 - Math.exp(-n / (sr * 0.4));
+      v.power = v.power < 0 ? p : v.power + (p - v.power) * a;
+      this.voiceBuf.set(v, [this.vL.slice(0, n), this.vR.slice(0, n)]);
+    }
+    if (this.limiter) {
+      // Two tracks overlapping: together they would be louder than one, so both come down a little, by the same amount
+      // (their balance stays as drawn), until the mix is about as loud as the louder of them alone.
+      const g0 = this.blend, g1 = this.blendTarget();
+      this.blend = g1;
+      for (const [L, R] of this.voiceBuf.values()) {
+        for (let k = 0; k < n; k++) { const g = g0 + (g1 - g0) * (k + 1) / n; this.L[k] += L[k] * g; this.R[k] += R[k] * g; }
+      }
+      this.voiceBuf.clear();
     }
     this.sampler?.render(this.renderFrame, n, this.L, this.R);
     this.renderFrame += n;
+  }
+
+  private readonly voiceBuf = new Map<Voice, [Float32Array, Float32Array]>();
+
+  /**
+   * The overlap gain: √(loudest track's power / all of them). 1 with one track (or one far louder than the rest),
+   * down to −3 dB with two equally loud ones. From the tracks' smoothed levels, so it moves slowly (no pumping).
+   */
+  private blendTarget() {
+    let sum = 0, max = 0;
+    for (const v of this.voices) if (v.power > 1e-7) { sum += v.power; if (v.power > max) max = v.power; }
+    return sum > 0 && max < sum ? Math.sqrt(max / sum) : 1;
   }
 
   /** Takes over changed levels / EQ / effects / curves without starting again. False when audio moves in time. */

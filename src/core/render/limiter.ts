@@ -6,6 +6,11 @@
 // than its own (while its loudness stays the same). Two tracks overlapping in a transition add up the same way.
 //
 // The output is `lookahead` frames late; RenderSession renders that much ahead, so nothing moves in time.
+//
+// In front of it, a soft clipper rounds off only the tallest peaks (above `knee` × the ceiling, ~−3.6 dBFS): where
+// two loud tracks overlap their kicks land together (they are beat-matched) and add up to ~+3 dBFS. A limiter alone
+// had to pull the whole mix down by 3–4 dB on every kick (the tracks got clearly quieter while they overlapped); the
+// clipper takes those short peaks instead, as the tracks' own masters do, and the level stays.
 
 export class Limiter {
   readonly lookahead: number;
@@ -25,8 +30,11 @@ export class Limiter {
   /** Deepest gain reduction since the last read (for meters / tests), as a factor ≤ 1. */
   minGain = 1;
 
-  constructor(readonly sampleRate: number, ceilingDb = -0.5, lookaheadMs = 3, releaseMs = 40) {
+  private readonly knee: number;
+
+  constructor(readonly sampleRate: number, ceilingDb = -0.5, lookaheadMs = 3, releaseMs = 40, knee = 0.7) {
     this.ceiling = Math.pow(10, ceilingDb / 20);
+    this.knee = this.ceiling * knee;
     this.lookahead = Math.max(1, Math.round((sampleRate * lookaheadMs) / 1000));
     this.release = 1 - Math.exp(-1 / ((sampleRate * releaseMs) / 1000));
     const n = this.lookahead + 1;
@@ -39,11 +47,17 @@ export class Limiter {
   }
 
   /** Limits n frames in place (the result is `lookahead` frames late). */
+  /** Soft clip: unchanged below T, then a tanh curve that never quite reaches the ceiling. */
+  private clip(x: number) {
+    const T = this.knee, span = this.ceiling - T;
+    return x > T ? T + span * Math.tanh((x - T) / span) : x < -T ? -T - span * Math.tanh((-x - T) / span) : x;
+  }
+
   process(L: Float32Array, R: Float32Array, n: number) {
     const D = this.lookahead, size = D + 1, cap = this.dqVal.length;
     for (let i = 0; i < n; i++) {
       const p = this.pos;
-      const l = L[i], r = R[i];
+      const l = this.clip(L[i]), r = this.clip(R[i]);
       const a = Math.max(Math.abs(l), Math.abs(r));
       const g = a > this.ceiling ? this.ceiling / a : 1;
       // Sliding minimum of the needed gain over the last D + 1 input frames (= the next D frames of the output).
