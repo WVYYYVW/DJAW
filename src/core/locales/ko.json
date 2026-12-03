@@ -1307,5 +1307,9 @@
  "The tracks are low-bit-rate compressed files (this computer cannot write M4A, so WAV).": "곡들은 비트레이트가 낮은 압축 음원입니다(이 컴퓨터에서는 M4A를 내보낼 수 없어 WAV).",
  "Selected": "선택됨",
  "Use this": "이것으로",
- "This computer has no AAC (M4A) encoder. Please export as WAV.": "이 컴퓨터에는 AAC(M4A) 인코더가 없습니다. WAV로 내보내세요."
+ "This computer has no AAC (M4A) encoder. Please export as WAV.": "이 컴퓨터에는 AAC(M4A) 인코더가 없습니다. WAV로 내보내세요.",
+ "One track has a beat grid that disagrees with the AI analysis.": "1곡의 비트 그리드가 AI 분석과 맞지 않습니다.",
+ "Echoes the outgoing track’s last sound and lets it ring on after the transition (as the “Echo Out” style)": "앞 곡의 마지막 소리에 에코를 걸어 트랜지션 후에도 울리게 합니다(「에코 아웃」과 같음)",
+ "Echo out (let the outgoing track ring on)": "에코 아웃(앞 곡을 계속 울리게)",
+ "1 track": "1곡"
 }

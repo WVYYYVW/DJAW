@@ -103,8 +103,8 @@ class TimelineView {
     ctx.fillText(L('小節', 'BAR'), 12, RULER / 2);
     ctx.fillText(L('テンポ', 'TEMPO'), 12, RULER + TEMPO_STRIP / 2);
     const count = (lane: number) => store.clips.filter((_, i) => i % 2 === lane).length;
-    row(this.laneTop(0), this.laneHeight, L('デッキ A', 'DECK A'), L(`${count(0)}曲`, `${count(0)} tracks`), Theme.deckA);
-    row(this.laneTop(1), this.laneHeight, L('デッキ B', 'DECK B'), L(`${count(1)}曲`, `${count(1)} tracks`), Theme.deckB);
+    row(this.laneTop(0), this.laneHeight, L('デッキ A', 'DECK A'), Fmt.tracks(count(0)), Theme.deckA);
+    row(this.laneTop(1), this.laneHeight, L('デッキ B', 'DECK B'), Fmt.tracks(count(1)), Theme.deckB);
     if (this.hasLayers) {
       const placed = store.placedLayers;
       const n = (d: number) => placed.filter(l => (store.layerDeck(l.id) ?? 3) === d).length;

@@ -57,7 +57,7 @@ function laneCurve(l: TransitionLanes, incoming: boolean, x: number): Curve {
     lowKill: 1 - Lanes.valueOf(l, 'low', incoming, x),
     midKill: 1 - Lanes.valueOf(l, 'mid', incoming, x),
     highKill: 1 - Lanes.valueOf(l, 'high', incoming, x),
-    echo: 0,
+    echo: !incoming && l.echoOut && x > 0 ? 1 : 0,
     filter: (Lanes.valueOf(l, 'filter', incoming, x) - 0.5) * 2,
     fxEcho: Lanes.valueOf(l, 'echo', incoming, x),
     fxReverb: Lanes.valueOf(l, 'reverb', incoming, x),

@@ -772,7 +772,7 @@ function AIStatusSection() {
     <Section title={L('AI 解析', 'AI Analysis')}>
       {s.pending.length > 0 && <div className="caption"><span className="spinner" /> {L(`曲を解析中（残り${s.pending.length}曲・各曲の進み具合は左のリストに表示）`, `Analysing tracks (${s.pending.length} left; progress is shown next to each track)`)}</div>}
       {n > 0 && <>
-        <div className="caption warn">⚠ {L(`${n}曲で、保存されている拍・小節が AI の解析とずれています。`, `${n} tracks have a beat grid that disagrees with the AI analysis.`)}</div>
+        <div className="caption warn">⚠ {n === 1 ? L('1曲で、保存されている拍・小節が AI の解析とずれています。', 'One track has a beat grid that disagrees with the AI analysis.') : L(`${n}曲で、保存されている拍・小節が AI の解析とずれています。`, `${n} tracks have a beat grid that disagrees with the AI analysis.`)}</div>
         <button className="btn primary" onClick={() => s.alignAllGridsToAI()}>♩ {L('すべて AI の拍・小節に合わせる', 'Match All to the AI Grid')}</button>
         <div className="caption">{L('つなぎの位置（小節）はそのまま、拍の位置だけを正しくします。Ctrl+Z で戻せます。', 'Mix points stay on the same bars; only the beat positions are corrected. Ctrl+Z undoes it.')}</div>
       </>}

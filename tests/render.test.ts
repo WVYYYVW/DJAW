@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Clip, Lanes, Shape, clipEnd, newClip, pt, resetToWholeTrack } from '../src/core/models';
+import { Clip, Lanes, Shape, clipEnd, newClip, pt, resetToWholeTrack, transitionStart } from '../src/core/models';
 import { layout } from '../src/core/layout';
 import { TempoMap } from '../src/core/tempo';
 import { MemorySource } from '../src/core/render/source';
@@ -458,4 +458,33 @@ test('a loud track keeps its loudness when its speed changes (the stretch does n
   };
   const same = await level(172), faster = await level(200), slower = await level(150);
   assert.ok(faster > same - 1.2 && slower > same - 1.2, `at its own speed ${same.toFixed(1)} dB, faster ${faster.toFixed(1)}, slower ${slower.toFixed(1)}`);
+});
+
+test('a fader step drawn in the transition editor is heard at that moment (also with a tempo change, and with the mix-in before the audio)', async () => {
+  // A steady tone for each track; the outgoing fader drops from full to nothing at x = 0.5 (two points there).
+  const tone = (f: number, seconds: number) => { const x = new Float32Array(seconds * sr); for (let i = 0; i < x.length; i++) x[i] = 0.3 * Math.sin(2 * Math.PI * f * i / sr); return x; };
+  const a = tone(330, 90), silent = new Float32Array(90 * sr);
+  const cases: { name: string; tempo: number | null; mixIn: number }[] = [
+    { name: 'plain', tempo: null, mixIn: 0 },
+    { name: 'tempo change at the transition', tempo: 186, mixIn: 0 },
+    { name: 'mix-in two bars before the audio', tempo: null, mixIn: -2 },
+  ];
+  for (const k of cases) {
+    const ca = clip('a', 170, 90, 0), cb = clip('b', 170, 90, 0);
+    ca.mixOutBar = 40; cb.transitionBars = 8; cb.transition = 'custom'; cb.mixInBar = k.mixIn;
+    if (k.tempo) { cb.tempo = k.tempo; cb.tempoBars = 0; }
+    const full = () => [pt(0, 1), pt(1, 1)];
+    cb.lanes = { outVolume: [pt(0, 1), pt(0.5, 1), pt(0.5, 0), pt(1, 0)], inVolume: full(), outLow: full(), outMid: full(), outHigh: full(), inLow: full(), inMid: full(), inHigh: full() };
+    const { out, clips, tempo } = await render([ca, cb], 170, 85, { a, b: silent });
+    const ts = transitionStart(clips[1], 170), len = Math.min(clipEnd(clips[0], 170), clipEnd(clips[1], 170)) - ts;
+    const expected = tempo.real(ts + 0.5 * len);
+    // Where the tone falls below half its level (10 ms windows).
+    const w = Math.round(sr * 0.01);
+    let at = -1;
+    for (let i = Math.round((expected - 1) * sr); i + w < out.length; i += w / 2) {
+      let e = 0; for (let j = 0; j < w; j++) e += out[i + j] * out[i + j];
+      if (Math.sqrt(e / w) < 0.3 / Math.SQRT2 / 2) { at = (i + w / 2) / sr; break; }
+    }
+    assert.ok(at > 0 && Math.abs(at - expected) < 0.03, `${k.name}: the fader step was heard at ${at.toFixed(3)} s, drawn at ${expected.toFixed(3)} s`);
+  }
 });

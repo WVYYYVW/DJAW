@@ -494,7 +494,8 @@ select { height: 24px; border-radius: 5px; background: var(--raised); border: 1p
 /* ---------- Sampler ---------- */
 .sampler-area { flex: none; border-top: 1px solid var(--line); background: var(--panel); }
 .sampler { display: flex; gap: 10px; padding: 8px 10px; align-items: stretch; height: 92px; }
-.sampler-side { display: flex; flex-direction: column; gap: 5px; width: 92px; flex: none; }
+.sampler-side { display: flex; flex-direction: column; gap: 5px; width: 112px; flex: none; }
+.sampler-side .btn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; justify-content: center; }
 .sampler-title { font-weight: 600; font-size: 12px; color: var(--dim); }
 .sampler .tselect.small { height: 22px; font-size: 11.5px; }
 .btn.rec.on { background: rgba(255, 69, 58, 0.25); border-color: var(--red); color: #ffb3ad; }
@@ -737,8 +738,9 @@ button.update-chip.failed { background: rgba(255,110,90,0.18); color: #ffb3a6; }
 
 /* The editing grid selector (transition editor toolbar, FX lanes). */
 .grid-select { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
-.fx-wave-grid { position: absolute; top: 1px; right: 8px; z-index: 1; }
-.fx-wave-grid .tselect { height: 18px; font-size: 11px; }
+.fx-wave-grid { position: absolute; top: 0; right: 8px; z-index: 1; height: 16px; display: flex; align-items: center; }
+.fx-wave-grid .grid-select { font-size: 10px; gap: 4px; }
+.fx-wave-grid .tselect { height: 15px; font-size: 10px; padding-top: 0; padding-bottom: 0; }
 
 /* Tempo change: the pitch before → after. */
 .tempo-summary { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; font-size: 15px; font-weight: 600; margin: 2px 0 6px; }
@@ -797,3 +799,22 @@ button.update-chip.failed { background: rgba(255,110,90,0.18); color: #ffb3a6; }
 .recommend { border: 1px solid var(--line2); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; background: rgba(255,255,255,0.025); }
 .recommend-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .recommend .caption { margin: 0; }
+
+/* The panel's tab bar in a narrow window: everything stays reachable (labels give way to icons, the tooltips keep
+   the names). */
+.panel-tabs { container-type: inline-size; min-width: 0; }
+.panel-tab, .panel-tabs > .tbtn { flex: none; }
+@container (max-width: 1080px) {
+  .panel-tabs .panel-max .tab-label, .panel-tabs .clip-badge-sub { display: none; }
+}
+@container (max-width: 900px) {
+  .panel-tabs .panel-tab .tab-label { display: none; }
+  .panel-tabs .panel-tab { padding: 0 8px; }
+}
+
+/* CUE tab in a narrow panel: the transport wraps instead of running under the cue tiles. */
+.cue-main { container-type: inline-size; }
+@container (max-width: 620px) {
+  .cue-embedded .cue-transport { display: flex; flex-wrap: wrap; height: auto; align-items: center; justify-content: space-between; row-gap: 4px; }
+  .cue-embedded .cue-options { justify-self: auto; }
+}

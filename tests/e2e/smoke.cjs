@@ -394,6 +394,9 @@ const check = (name, ok, detail) => { results.push({ name, ok: !!ok, detail }); 
     // Points of the edited lane once the transition is hand-drawn (custom).
     const lanePoints = () => ev(() => { const c = window.djaw.clips[1]; return c.transition === 'custom' && c.lanes ? (c.lanes.inLow ?? []).length : null; });
     const presetDelete = {};
+    // Edit the incoming line (the editor starts on the outgoing one).
+    await ev(() => { const seg = document.querySelectorAll('.te-toolbar .segmented')[1]; seg?.querySelectorAll('button')[0]?.click(); });
+    await win.waitForTimeout(300);
     const p0 = await findMiddlePoint();
     if (p0) {
       // All points, as drawn: nudge the point up and back down (makes the transition hand-drawn, nothing removed).

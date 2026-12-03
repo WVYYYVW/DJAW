@@ -89,6 +89,9 @@ const tracks = [['Monkey A 128', 128, 220, 80], ['Monkey B 132', 132, 196, 70], 
     // Stems for one track (the stem lanes and vocal / instrumental layers then really use them).
     await ev(async () => { const s = window.djaw; if (s.stemsAvailable()) { s.prepareStems([s.clips[1].url]); const t0 = Date.now(); while (s.stemProgress.size && Date.now() - t0 < 300000) await new Promise(r => setTimeout(r, 500)); } }, null, 320000);
     await app.evaluate(({ ipcMain }, f) => { ipcMain.removeHandler('dialog:save'); ipcMain.handle('dialog:save', () => f); }, path.join(work, 'monkey.djaw'));
+    // (Undo starts from the mix as set up: undoing past adding the tracks empties the mix, which is fine but not
+    // what the checks below are about.)
+    await ev(() => { const s = window.djaw; s.undoStack = []; s.redoStack = []; });
     console.log(`monkey: ${STEPS} steps, seed ${SEED}`);
 
     // The operations. Each gets the random numbers it needs from here, so a seed replays the same run.

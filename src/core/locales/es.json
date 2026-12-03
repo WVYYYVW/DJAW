@@ -1307,5 +1307,9 @@
  "The tracks are low-bit-rate compressed files (this computer cannot write M4A, so WAV).": "Las pistas son archivos comprimidos de baja tasa de bits (este ordenador no puede escribir M4A, así que WAV).",
  "Selected": "Seleccionado",
  "Use this": "Usar este",
- "This computer has no AAC (M4A) encoder. Please export as WAV.": "Este ordenador no tiene codificador AAC (M4A). Exporta en WAV."
+ "This computer has no AAC (M4A) encoder. Please export as WAV.": "Este ordenador no tiene codificador AAC (M4A). Exporta en WAV.",
+ "One track has a beat grid that disagrees with the AI analysis.": "Una pista tiene una cuadrícula de pulsos que no coincide con el análisis de IA.",
+ "Echoes the outgoing track’s last sound and lets it ring on after the transition (as the “Echo Out” style)": "Aplica eco al último sonido de la pista saliente y lo deja sonar tras la transición (como el estilo «Salida con eco»)",
+ "Echo out (let the outgoing track ring on)": "Salida con eco (dejar sonar la pista saliente)",
+ "1 track": "1 pista"
 }

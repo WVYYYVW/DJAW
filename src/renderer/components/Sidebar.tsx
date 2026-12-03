@@ -208,7 +208,7 @@ export function Sidebar() {
         </div>
         {s.clips.length ? (
           <div className="side-meta">
-            {L(`${s.clips.length}曲 · ${Fmt.duration(s.realMixDuration)}`, `${s.clips.length} tracks · ${Fmt.duration(s.realMixDuration)}`)}
+            {Fmt.tracks(s.clips.length)} · {Fmt.duration(s.realMixDuration)}
             <span className="dim"> · {L(`CUE ${p.cues}/${p.cueTotal} · つなぎ ${p.transitions}/${p.transitionTotal}`, `Cues ${p.cues}/${p.cueTotal} · Transitions ${p.transitions}/${p.transitionTotal}`)}</span>
           </div>
         ) : null}

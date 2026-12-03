@@ -1307,5 +1307,9 @@
  "The tracks are low-bit-rate compressed files (this computer cannot write M4A, so WAV).": "Треки — сжатые файлы с низким битрейтом (этот компьютер не может записать M4A, поэтому WAV).",
  "Selected": "Выбрано",
  "Use this": "Выбрать",
- "This computer has no AAC (M4A) encoder. Please export as WAV.": "На этом компьютере нет кодировщика AAC (M4A). Экспортируйте в WAV."
+ "This computer has no AAC (M4A) encoder. Please export as WAV.": "На этом компьютере нет кодировщика AAC (M4A). Экспортируйте в WAV.",
+ "One track has a beat grid that disagrees with the AI analysis.": "У одного трека сетка долей расходится с анализом ИИ.",
+ "Echoes the outgoing track’s last sound and lets it ring on after the transition (as the “Echo Out” style)": "Добавляет эхо к последнему звуку уходящего трека и даёт ему звучать после перехода (как стиль «Эхо на выходе»)",
+ "Echo out (let the outgoing track ring on)": "Эхо на выходе (дать уходящему треку отзвучать)",
+ "1 track": "1 трек"
 }

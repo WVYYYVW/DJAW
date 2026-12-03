@@ -213,14 +213,14 @@ export function DetailPanel({ maxHeight, maximized = false }: { maxHeight: numbe
       <div className="panel-tabs" onDoubleClick={e => { if (e.target === e.currentTarget || (e.target as HTMLElement).classList.contains('spacer')) s.togglePanelMaximized(); }}>
         {tabs.map(t => (
           <button key={t.id} className={'panel-tab' + (s.panelTab === t.id ? ' on' : '')} onClick={() => s.openPanel(t.id)} title={t.title() + (t.key ? `（${t.key}）` : '')}>
-            <Icon name={t.icon} size={14} />{t.title()}{count(t.id) ? <span className="tab-count">{count(t.id)}</span> : null}
+            <Icon name={t.icon} size={14} /><span className="tab-label">{t.title()}</span>{count(t.id) ? <span className="tab-count">{count(t.id)}</span> : null}
           </button>
         ))}
         <div className="spacer" />
         <ClipBadge />
         <button className={'tbtn small panel-max' + (maximized ? ' on' : '')} onClick={() => s.togglePanelMaximized()}
           title={maximized ? L('元の大きさに戻す（Ctrl+Alt+F／タブの空いた所をダブルクリック）', 'Restore (Ctrl+Alt+F / double-click the tab bar)') : L('大きく表示：アレンジを隠してパネルをウィンドウいっぱいに（Ctrl+Alt+F／タブの空いた所をダブルクリック）', 'Maximize: fill the window with the panel, hiding the arrangement (Ctrl+Alt+F / double-click the tab bar)')}>
-          <Icon name={maximized ? 'restore' : 'maximize'} size={14} />{maximized ? L('元に戻す', 'Restore') : L('大きく表示', 'Maximize')}
+          <Icon name={maximized ? 'restore' : 'maximize'} size={14} /><span className="tab-label">{maximized ? L('元に戻す', 'Restore') : L('大きく表示', 'Maximize')}</span>
         </button>
         {!maximized && <button className="tbtn icon small" title={L('パネルを隠す（Ctrl+Alt+I）', 'Hide the panel (Ctrl+Alt+I)')} onClick={() => s.toggle('showPanel')}><Icon name="chevronDown" size={14} /></button>}
       </div>

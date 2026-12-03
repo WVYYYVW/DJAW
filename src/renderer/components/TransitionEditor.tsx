@@ -64,8 +64,8 @@ function laneWave(clip: Clip, kind: LaneKind, range: [number, number], cols: num
   return out;
 }
 
-function LaneCanvas({ clipID, kind, lanes, totalBeats, colorOut, colorIn, target, sel, setSel, range, height }: {
-  clipID: string; kind: LaneKind; lanes: TransitionLanes; totalBeats: number; colorOut: string; colorIn: string; target: Target;
+function LaneCanvas({ clipID, kind, lanes, totalBeats, colorOut, colorIn, target, setTarget, sel, setSel, range, height }: {
+  clipID: string; kind: LaneKind; lanes: TransitionLanes; totalBeats: number; colorOut: string; colorIn: string; target: Target; setTarget: (t: Target) => void;
   sel: Sel | null; setSel: (s: Sel | null) => void; range: [number, number]; height: number;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -155,7 +155,13 @@ function LaneCanvas({ clipID, kind, lanes, totalBeats, colorOut, colorIn, target
       area.closePath();
       ctx.globalAlpha = editable ? 0.18 : 0.07; ctx.fillStyle = color; ctx.fill(area); ctx.globalAlpha = 1;
       ctx.globalAlpha = editable ? 1 : 0.45; ctx.strokeStyle = color; ctx.lineWidth = editable ? 3 : 2; ctx.stroke(path); ctx.globalAlpha = 1;
-      if (!editable) continue;
+      if (!editable) {
+        // The other line's points, small: clicking one switches to that line.
+        ctx.globalAlpha = 0.6;
+        for (const p of pts) { ctx.beginPath(); ctx.arc(xPos(p.x, w), yPos(p.y, h), hover === 'o' + p.id ? 5.5 : 3.5, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill(); }
+        ctx.globalAlpha = 1;
+        continue;
+      }
       for (let k = 0; k < pts.length - 1; k++) {
         const a = pts[k], b = pts[k + 1];
         if (xPos(b.x, w) - xPos(a.x, w) <= 26 || Math.abs(b.y - a.y) <= 0.02) continue;
@@ -181,8 +187,8 @@ function LaneCanvas({ clipID, kind, lanes, totalBeats, colorOut, colorIn, target
     }
   });
 
-  const hitTest = (px: number, py: number, w: number, h: number): Grab => {
-    const pts = Lanes.points(lanes, kind, editIncoming);
+  const hitTest = (px: number, py: number, w: number, h: number, incoming = editIncoming): Grab => {
+    const pts = Lanes.points(lanes, kind, incoming);
     let best: { g: Grab; d: number } | null = null;
     for (const q of pts) {
       const d = Math.hypot(xPos(q.x, w) - px, yPos(q.y, h) - py);
@@ -204,10 +210,15 @@ function LaneCanvas({ clipID, kind, lanes, totalBeats, colorOut, colorIn, target
     for (const lv of [0, 0.5, 1]) if (Math.abs(v - lv) < 0.04) return lv;
     return v;
   };
-  const commit = (pts: AutoPoint[]) => {
+  const commit = (pts: AutoPoint[], incoming = editIncoming) => {
     const id = clipID;
-    let l = Lanes.setPoints(lanes, kind, editIncoming, pts);
+    let l = Lanes.setPoints(lanes, kind, incoming, pts);
     store.setLanes(id, l, false);
+  };
+  /** A point of the other line under the cursor (that line is then the one edited). */
+  const otherPoint = (px: number, py: number, w: number, h: number) => {
+    const g = hitTest(px, py, w, h, !editIncoming);
+    return g?.kind === 'point' ? g : null;
   };
   const begin = () => { if (!began.current) { store.pushUndo(); store.isInteracting = true; began.current = true; } };
 
@@ -215,18 +226,23 @@ function LaneCanvas({ clipID, kind, lanes, totalBeats, colorOut, colorIn, target
     const r = ref.current!.getBoundingClientRect();
     const { w, h } = size();
     const sx = e.clientX - r.left, sy = e.clientY - r.top;
-    let pts = Lanes.points(lanes, kind, editIncoming).map(p => ({ ...p }));
+    let inc = editIncoming;
     let g = hitTest(sx, sy, w, h);
+    if (!g) {
+      const o = otherPoint(sx, sy, w, h);
+      if (o) { inc = !inc; g = o; setTarget(inc ? 'incoming' : 'outgoing'); }
+    }
+    let pts = Lanes.points(lanes, kind, inc).map(p => ({ ...p }));
     const tapKey = g ? g.kind + g.id : null;
     // Double-click: delete a point, or straighten a curve.
     if (g && lastTap.current && lastTap.current.g === tapKey && Date.now() - lastTap.current.t < 400) {
       lastTap.current = null;
       if (g.kind === 'point') {
         const k = pts.findIndex(p => p.id === g!.id);
-        if (k > 0 && k < pts.length - 1) { begin(); pts.splice(k, 1); commit(pts); setSel(null); }
+        if (k > 0 && k < pts.length - 1) { begin(); pts.splice(k, 1); commit(pts, inc); setSel(null); }
       } else {
         const k = pts.findIndex(p => p.id === g!.id);
-        if (k >= 0) { begin(); pts[k].bend = 0; commit(pts); }
+        if (k >= 0) { begin(); pts[k].bend = 0; commit(pts, inc); }
       }
       began.current = false;
       store.isInteracting = false;
@@ -237,17 +253,17 @@ function LaneCanvas({ clipID, kind, lanes, totalBeats, colorOut, colorIn, target
       begin();
       const p = pt(snapX(xVal(sx, w), e.altKey), snapY(yVal(sy, h), e.altKey));
       pts = [...pts, p].sort((a, b) => a.x - b.x);
-      commit(pts);
+      commit(pts, inc);
       g = { kind: 'point', id: p.id };
     }
     grab.current = g;
-    if (g.kind === 'point') setSel({ kind, incoming: editIncoming, id: g.id });
+    if (g.kind === 'point') setSel({ kind, incoming: inc, id: g.id });
     const target0 = { x: e.clientX, y: e.clientY };
     const move = (ev: PointerEvent) => {
       if (Math.hypot(ev.clientX - target0.x, ev.clientY - target0.y) < 2) return;
       begin();
       const lanesNow = effectiveLanes(store.clip(clipID)!);
-      const cur = Lanes.points(lanesNow, kind, editIncoming).map(p => ({ ...p }));
+      const cur = Lanes.points(lanesNow, kind, inc).map(p => ({ ...p }));
       const px = ev.clientX - r.left, py = ev.clientY - r.top;
       const gg = grab.current!;
       const k = cur.findIndex(p => p.id === gg.id);
@@ -258,7 +274,7 @@ function LaneCanvas({ clipID, kind, lanes, totalBeats, colorOut, colorIn, target
       } else if (k + 1 < cur.length) {
         cur[k].bend = AutoPt.bend(cur[k], cur[k + 1], Math.min(1, Math.max(0, yVal(py, h))));
       }
-      let l = Lanes.setPoints(lanesNow, kind, editIncoming, cur);
+      let l = Lanes.setPoints(lanesNow, kind, inc, cur);
       store.setLanes(clipID, l, false);
     };
     const up = () => {
@@ -276,9 +292,10 @@ function LaneCanvas({ clipID, kind, lanes, totalBeats, colorOut, colorIn, target
     const r = ref.current!.getBoundingClientRect();
     const { w, h } = size();
     const g = hitTest(e.clientX - r.left, e.clientY - r.top, w, h);
-    const key = g ? (g.kind === 'point' ? 'p' : 'b') + g.id : null;
+    const o = g ? null : otherPoint(e.clientX - r.left, e.clientY - r.top, w, h);
+    const key = g ? (g.kind === 'point' ? 'p' : 'b') + g.id : o ? 'o' + o.id : null;
     if (key !== hover) setHover(key);
-    ref.current!.style.cursor = !g ? 'crosshair' : g.kind === 'point' ? 'grab' : 'ns-resize';
+    ref.current!.style.cursor = o ? 'pointer' : !g ? 'crosshair' : g.kind === 'point' ? 'grab' : 'ns-resize';
   };
   return <canvas ref={ref} className="lane-canvas" style={{ height }} onPointerDown={down} onPointerMove={hoverMove} onPointerLeave={() => setHover(null)} />;
 }
@@ -296,11 +313,18 @@ function BarRuler({ totalBeats, range }: { totalBeats: number; range: [number, n
     ctx.clearRect(0, 0, w, h);
     const bars = totalBeats / 4;
     ctx.font = '600 10px system-ui'; ctx.textBaseline = 'top';
+    let lastRight = -Infinity;
     for (let b = 0; b <= bars; b++) {
       const x = INSET + b / bars * (w - INSET * 2);
       ctx.fillStyle = 'rgba(255,255,255,0.4)';
       ctx.fillRect(x, h - 6, 1, 6);
-      if (bars <= 32 || b % 4 === 0) { ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillText(`${b + 1}`, x + 3, 2); }
+      if (bars <= 32 || b % 4 === 0) {
+        // (The last number, at the end of the transition, goes left of its line so it is not cut off.)
+        const label = `${b + 1}`, tw = ctx.measureText(label).width;
+        const lx = x + 3 + tw > w ? x - 3 - tw : x + 3;
+        // (A narrow editor: numbers that would run into the one before are left out.)
+        if (lx > lastRight + 3) { ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillText(label, lx, 2); lastRight = lx + tw; }
+      }
     }
     if (t >= range[0] && t <= range[1]) {
       const x = INSET + (t - range[0]) / Math.max(0.001, range[1] - range[0]) * (w - INSET * 2);
@@ -460,6 +484,12 @@ export function TransitionEditor({ id }: { id: string }) {
           <div className="te-lanes" ref={el => { lanesEl.current = el; lanesRef(el); }}>
             <div className="te-lane-row"><div className="te-lane-head" /><BarRuler totalBeats={totalBeats} range={range} /></div>
             {page === 2 && <StemStatus id={id} />}
+            {page === 1 && (
+              <label className="check caption te-echoout" title={L('前の曲の最後の音にエコーを掛け、つなぎの後も響かせます（「エコーアウト」のつなぎと同じ）', 'Echoes the outgoing track’s last sound and lets it ring on after the transition (as the “Echo Out” style)')}>
+                <input type="checkbox" checked={!!lanes.echoOut} onChange={() => s.setLanes(id, { ...lanes, echoOut: !lanes.echoOut })} />
+                {L('エコーアウト（前の曲の終わりを響かせる）', 'Echo out (let the outgoing track ring on)')}
+              </label>
+            )}
             {kinds.map(kind => (
               <div key={kind} className="te-lane-row">
                 <div className={'te-lane-head' + (laneHeight(kind) < 66 ? ' compact' : '')} title={Lane.legend(kind)}>
@@ -472,7 +502,7 @@ export function TransitionEditor({ id }: { id: string }) {
                     { label: L('この線をリセット', 'Reset this lane'), action: () => s.setLanes(id, (Lane.isEffect(kind) || Lane.isStem(kind)) ? Lanes.clear(lanes, kind) : Lanes.applyTemplate(lanes, 'linear', kind)) },
                   ])}>{L('形', 'Shape')} ▾</button>
                 </div>
-                <LaneCanvas clipID={id} kind={kind} lanes={lanes} totalBeats={totalBeats} colorOut={colorA} colorIn={colorB} target={target} sel={sel} setSel={setSel} range={range} height={laneHeight(kind)} />
+                <LaneCanvas clipID={id} kind={kind} lanes={lanes} totalBeats={totalBeats} colorOut={colorA} colorIn={colorB} target={target} setTarget={setTarget} sel={sel} setSel={setSel} range={range} height={laneHeight(kind)} />
               </div>
             ))}
           </div>

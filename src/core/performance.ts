@@ -22,7 +22,8 @@ const F = {
 const deck = (i: number) => (i % 2 === 0 ? 'A' : 'B');
 const fmt = (v: number) => (Math.abs(v - Math.round(v)) < 0.05 ? `${Math.round(v)}` : v.toFixed(1));
 const fmtBeats = (beats: number) => (beats >= 4 && Math.abs(beats / 4 - Math.round(beats / 4)) < 0.01 ? L(`${Math.round(beats / 4)}小節`, `${Math.round(beats / 4)} bars`) : L(`${fmt(beats)}拍`, `${fmt(beats)} beats`));
-const pitchText = (p: number) => `${p >= 0 ? '+' : ''}${p.toFixed(2)}%`;
+// (Rounded first: a pitch of −0.0001 % reads 0.00 %, not −0.00 %.)
+const pitchText = (p: number) => { const r = Math.round(p * 100) / 100; return r === 0 ? '0.00%' : `${r > 0 ? '+' : ''}${r.toFixed(2)}%`; };
 const end = (c: Clip, m: number) => clipEnd(c, m);
 
 export const PerformanceGuide = {

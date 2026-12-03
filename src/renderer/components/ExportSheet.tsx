@@ -113,7 +113,7 @@ export function ExportSheet() {
           <span className="sheet-icon">⇪</span>
           <div>
             <div className="sheet-title">{L('ミックスを書き出し', 'Export Mix')}</div>
-            <div className="dim mono">{L(`${s.clips.length}曲 · ${Fmt.duration(s.realMixDuration)} · ${Fmt.bpm(s.masterBPM)} BPM`, `${s.clips.length} tracks · ${Fmt.duration(s.realMixDuration)} · ${Fmt.bpm(s.masterBPM)} BPM`)}</div>
+            <div className="dim mono">{Fmt.tracks(s.clips.length)} · {Fmt.duration(s.realMixDuration)} · {Fmt.bpm(s.masterBPM)} BPM</div>
           </div>
         </div>
         {phase.kind === 'idle' && (

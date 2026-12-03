@@ -686,6 +686,8 @@ export interface TransitionLanes {
   outDrums?: AutoPoint[] | null; inDrums?: AutoPoint[] | null;
   outBass?: AutoPoint[] | null; inBass?: AutoPoint[] | null;
   outMelody?: AutoPoint[] | null; inMelody?: AutoPoint[] | null;
+  /** The outgoing track's echo-out (as the "Echo Out" style): its echo keeps ringing after the mix-out point. */
+  echoOut?: boolean | null;
 }
 
 const laneKey = (kind: LaneKind, incoming: boolean) =>
@@ -732,7 +734,8 @@ export const Lanes = {
   /** Converts a preset style into editable points (sampled, then simplified). */
   sampled(style: TransitionStyle, shape: TransitionShape): TransitionLanes {
     let xs: number[] = [];
-    for (let k = 0; k <= 96; k++) xs.push(k / 96);
+    // Finely, so a sudden step (brake / backspin) stays a step in the editor, as it sounds.
+    for (let k = 0; k <= 400; k++) xs.push(k / 400);
     const critical = [shape.inRise, shape.outFadeStart];
     for (const b of [shape.low, shape.mid, shape.high]) if (b.enabled) critical.push(b.point, b.point + b.ramp);
     for (const c of critical) xs.push(c - 0.0005, c, c + 0.0005);
@@ -758,11 +761,14 @@ export const Lanes = {
     return {
       outVolume: lane('volume', false), outHigh: lane('high', false), outMid: lane('mid', false), outLow: lane('low', false),
       inVolume: lane('volume', true), inHigh: lane('high', true), inMid: lane('mid', true), inLow: lane('low', true),
+      // Edited from "Echo Out", it keeps its echo.
+      ...(style === 'echoOut' ? { echoOut: true } : {}),
     };
   },
   /** Reduces a densely sampled curve to a few points with bends, so it is easy to edit. */
   fitCurve(samples: AutoPoint[]): AutoPoint[] {
-    const pts = Lanes.simplify(samples, 0.07).map(p => ({ ...p }));
+    // (Close enough that what the editor draws is what plays: within ~0.03 of the style's own curve.)
+    const pts = Lanes.simplify(samples, 0.03).map(p => ({ ...p }));
     for (let k = 0; k < pts.length - 1; k++) {
       const a = pts[k], b = pts[k + 1];
       const real = Lanes.value(samples, (a.x + b.x) / 2);

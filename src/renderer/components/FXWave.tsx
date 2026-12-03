@@ -48,7 +48,8 @@ export function FXWave({ clip }: { clip: Clip }) {
     for (let b = 0; b <= total; b += step) {
       const x = xOf(b);
       ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(x, RULER_H - 5, 1, 5);
-      ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillText(String(b), x + 2, 10);
+      // (No numbers under the grid menu at the right end of the ruler.)
+      if (x < size.width - 160) { ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillText(String(b), x + 2, 10); }
       ctx.fillStyle = 'rgba(255,255,255,0.04)'; ctx.fillRect(x, RULER_H, 1, height - RULER_H);
     }
     // Waveform: the original as an outline, the sound with the effects' filtering on top; the effects' stretches tinted.

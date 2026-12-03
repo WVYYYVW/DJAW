@@ -5,6 +5,8 @@ import { ClipPalette, barLabel } from '../core/models';
 const pad = (n: number, w: number) => String(n).padStart(w, '0');
 
 export const Fmt = {
+  /** "3 tracks" / "1 track". */
+  tracks: (n: number) => n === 1 ? L('1曲', '1 track') : L(`${n}曲`, `${n} tracks`),
   /** 1:05.2 */
   time(t: number) {
     const s = Math.max(0, t);

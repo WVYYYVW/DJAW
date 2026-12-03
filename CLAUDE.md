@@ -184,6 +184,12 @@ Windows では WebCodecs（H.264）＋ mp4 マルチプレクサ、または ffm
   - 重なりの音量：`RenderSession.renderOwn` は曲ごとに別バッファに描いて足す。各曲の聞こえる音の強さ（`Voice.power`、0.4 秒でならす）から `blendTarget`＝√(いちばん大きい曲の強さ／合計) を全曲に同じだけ掛ける（2 曲同じなら −3 dB、片方が小さければほぼ 0。ブロック内で滑らかに）。描いたレーンの比は変わらない。重ねる曲のサブセッション（limit: false）は対象外
   - 「曲どうしをそろえる」の目標は中央値だが `Loudness.matchCeiling`（−5 LUFS）より大きくしない
   - オートメーションだけで合計を見積もる方式（曲の中身を見ない）は、入る曲のイントロが静かでも出る曲を −3 dB していたので不採用
+- 0.4.12（2026-12-04）：
+  - M4A：Electron の WebCodecs には AAC エンコーダが無い（Mac・Windows とも isConfigSupported が false、48 kHz では答えが返らず書き出しが止まっていた）。`services/m4a.ts`：WAV を一時ファイルに書いてから OS のエンコーダで変換（Mac＝`/usr/bin/afconvert -f m4af -d aac@<rate> -b 256000`、Windows＝PowerShell から WinRT の `MediaTranscoder`、`MediaEncodingProfile.CreateM4a`、192 kbps。使えるかは短い無音を一度変換して確かめる）。Linux は不可。WebCodecs の isConfigSupported と `encoderDelay` は 4〜5 秒で打ち切り（`mp4.ts` の `answer`）。映像の音声は今までどおり（AAC が無ければ Opus）
+  - おすすめの書き出し形式：`services/sourceInfo.ts`（ファイルの頭から WAV/AIFF/FLAC/MP3/MP4/Ogg を読み、`recommend`）、書き出し画面の `Recommended`。テスト `sourceInfo.test.ts`
+  - つなぎエディタ：「対称（mirror）」を削除。描く線は入る側／出る側、選んでいない線の点は小さく表示し、クリックでその線に切り替え（`LaneCanvas` の `otherPoint`）。ひな形の線（`Lanes.sampled`）は 400 点で取り、`fitCurve` の許容を 0.03 に（ブレーキ等の段差が坂に、フィルターの形が 0.06 ずれていた）。テスト `lanesMatch.test.ts`（全スタイル×ランダムな形で、エディタの線と鳴る曲線が 0.04 以内）。`TransitionLanes.echoOut`（エコーアウトを手で直しても残る。`laneCurve` の echo）
+  - 狭いウィンドウ：パネルのタブは container query で文字を隠す、CUE の再生バーは折り返す、FX のグリッドは小節番号の右端を空ける。`tests/e2e/ux.cjs`（入力欄でキーを押しても再生・編集・タブ切替が起きない、1000×640 と 1280×760 で全タブのボタンがはみ出さず重ならない）
+  - テスト：`render.test.ts`「a fader step drawn in the transition editor is heard at that moment」（テンポ変更・mix-in が音より前でも 30 ms 以内）。monkey は準備した後の Undo から始める（準備の曲の追加まで戻すとミックスが空になる）
 - リリースの前に E2E を Mac・Windows で通すこと（Linux のクラウドだけの確認で Mac 版が壊れていた前例あり）
 - まだ Windows 実機で確認していないもの：AAC（Media Foundation）での M4A／映像書き出し、映像プレビューの別ウィンドウ、iTunes XML の実データ
 

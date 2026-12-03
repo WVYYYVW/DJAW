@@ -10,7 +10,9 @@ test('a preset transition keeps the same point ids each time it is sampled', () 
   for (const style of styles) {
     const a = Lanes.sampled(style, Shape.defaults(style)), b = Lanes.sampled(style, Shape.defaults(style));
     for (const key of Object.keys(a) as (keyof TransitionLanes)[]) {
-      const pa = a[key] ?? [], pb = b[key] ?? [];
+      const va = a[key], vb = b[key];
+      if (!Array.isArray(va) || !Array.isArray(vb)) { assert.equal(va, vb); continue; }
+      const pa = va, pb = vb;
       assert.deepEqual(pa.map(p => p.id), pb.map(p => p.id), `${style} ${String(key)}`);
       assert.equal(new Set(pa.map(p => p.id)).size, pa.length, `${style} ${String(key)}: ids are unique`);
     }

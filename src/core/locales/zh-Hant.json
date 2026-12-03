@@ -1307,5 +1307,9 @@
  "The tracks are low-bit-rate compressed files (this computer cannot write M4A, so WAV).": "曲目是低位元率的壓縮音源（這台電腦無法匯出 M4A，因此使用 WAV）。",
  "Selected": "已選擇",
  "Use this": "使用此項",
- "This computer has no AAC (M4A) encoder. Please export as WAV.": "這台電腦沒有 AAC（M4A）編碼器。請匯出為 WAV。"
+ "This computer has no AAC (M4A) encoder. Please export as WAV.": "這台電腦沒有 AAC（M4A）編碼器。請匯出為 WAV。",
+ "One track has a beat grid that disagrees with the AI analysis.": "有 1 首曲目的節拍網格與 AI 分析不一致。",
+ "Echoes the outgoing track’s last sound and lets it ring on after the transition (as the “Echo Out” style)": "為前一首曲目的最後聲音加上回音，並在轉場結束後繼續迴響（與「回音淡出」相同）",
+ "Echo out (let the outgoing track ring on)": "回音淡出（讓前一首曲目繼續迴響）",
+ "1 track": "1 首"
 }
