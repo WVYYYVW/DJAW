@@ -1,6 +1,7 @@
 // The app state (port of mac/DJAW/Store/MixStore.swift and its extensions, stage-1 part):
 // the mix, selection, playback, undo, editing operations, documents and export.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { ipcRenderer, clipboard, shell } from 'electron';
@@ -27,6 +28,7 @@ import { enginePath, ensurePcm } from '../services/decode';
 import { dataDir, env, isBuiltinSample } from '../services/env';
 import { Player } from '../services/player';
 import { Jobs } from '../services/jobs';
+import { m4aEncoder, wavToM4A } from '../services/m4a';
 import { MixPeaks } from '../../core/render/offline';
 import { TrackInfoSettings, defaultTrackInfo, readTrackInfo } from '../../core/visuals';
 import { resolveRelative } from '../../core/paths';
@@ -2122,8 +2124,16 @@ export class MixStore {
 
   // MARK: Export
 
+  /** Whether M4A can be written here (the computer's own AAC encoder; services/m4a.ts). */
+  async m4aAvailable() { return !!(await m4aEncoder()); }
+
   async startExport(normalize: boolean) {
     const m4a = this.exportFormat === 'aac256';
+    if (m4a && !(await m4aEncoder())) {
+      this.exportPhase = { kind: 'failed', message: L('このパソコンには AAC（M4A）の書き出し機能がありません。WAV で書き出してください。', 'This computer has no AAC (M4A) encoder. Please export as WAV.') };
+      this.changed();
+      return;
+    }
     const r = await ipcRenderer.invoke('dialog:save', {
       title: L('書き出し', 'Export'), defaultPath: this.documentTitle + (m4a ? '.m4a' : '.wav'),
       filters: [m4a ? { name: 'M4A (AAC)', extensions: ['m4a'] } : { name: 'WAV', extensions: ['wav'] }],
@@ -2138,8 +2148,12 @@ export class MixStore {
     this.changed();
     await this.ensureStemsForExport();
     const knownPeak = this.knownMixPeak();
-    const job = Jobs.export(this.mixMessage(), r, { sampleRate: this.exportSampleRate, normalize, bits: 24, format: this.exportFormat }, knownPeak, p => {
+    // M4A: a WAV first, then the computer's own AAC encoder (services/m4a.ts) turns it into the file.
+    const wavPath = m4a ? path.join(os.tmpdir(), `djaw-export-${process.pid}-${Date.now()}.wav`) : r;
+    const share = m4a ? 0.93 : 1;
+    const job = Jobs.export(this.mixMessage(), wavPath, { sampleRate: this.exportSampleRate, normalize, bits: 24, format: 'wav24' }, knownPeak, q => {
       if (this.exportPhase.kind !== 'rendering') return;
+      const p = q * share;
       this.exportPhase = { kind: 'rendering', progress: p };
       const steadyFrom = normalize && knownPeak == null ? 0.02 : 0.02;
       if (!this.exportSteady && p > steadyFrom) this.exportSteady = { progress: p, at: Date.now() };
@@ -2148,8 +2162,12 @@ export class MixStore {
     this.exportJob = job;
     try {
       await job.promise;
+      if (m4a) {
+        try { await wavToM4A(wavPath, r, this.exportSampleRate); } finally { try { fs.rmSync(wavPath, { force: true }); } catch { /* ignore */ } }
+      }
       this.exportPhase = { kind: 'done', path: r };
     } catch (e) {
+      if (m4a) try { fs.rmSync(wavPath, { force: true }); } catch { /* ignore */ }
       if ((e as Error).message === 'cancelled') { try { fs.rmSync(r); } catch { /* ignore */ } this.exportPhase = { kind: 'idle' }; }
       else this.exportPhase = { kind: 'failed', message: (e as Error).message };
     }

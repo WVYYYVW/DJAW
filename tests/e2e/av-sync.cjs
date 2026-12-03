@@ -86,8 +86,8 @@ function lagOf(x, y, from, range) {
     if (p0.kind !== 'done') throw new Error('WAV export: ' + JSON.stringify(p0));
     const ref = decode(wav);
     const files = [['MP4 (video)', path.join(work, 'v.mp4'), () => window.djaw.startVideoExport()]];
-    const aac = await ev(() => window.djaw.exportFormat !== undefined && typeof AudioEncoder !== 'undefined'
-      ? AudioEncoder.isConfigSupported({ codec: 'mp4a.40.2', sampleRate: 48000, numberOfChannels: 2, bitrate: 256000 }).then(r => !!r.supported, () => false) : false);
+    const aac = await ev(() => window.djaw.m4aAvailable());
+    console.log(aac ? 'M4A: this computer has an AAC encoder' : 'M4A: no AAC encoder here (skipped)');
     if (aac) files.push(['M4A (AAC)', path.join(work, 'a.m4a'), () => { window.djaw.exportFormat = 'aac256'; window.djaw.startExport(false); }]);
     for (const [name, file, start] of files) {
       const ph = await run(file, start);

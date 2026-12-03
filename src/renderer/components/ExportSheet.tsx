@@ -1,5 +1,5 @@
 // Export the mix as audio (WAV / M4A) or as an MP4 with visuals (mac/DJAW/Views/ExportSheet.swift).
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { L } from '../../core/i18n';
 import { useStore } from '../hooks';
 import { Fmt } from '../format';
@@ -7,6 +7,8 @@ import { VisualStyles, visualStyles, VisualStyle } from '../../core/visuals';
 import { TrackInfoOptions } from './TrackInfoOptions';
 import type { VideoSize } from '../store/video';
 import { Mp4Writer } from '../../core/render/mp4';
+import { m4aEncoder, type M4AEncoder } from '../services/m4a';
+import { recommend, sourceInfo, type SourceInfo } from '../services/sourceInfo';
 
 function durationText(t: number) {
   const s = Math.round(t);
@@ -63,17 +65,17 @@ function VideoOptions() {
 export function ExportSheet() {
   const s = useStore();
   const [, tick] = useState(0);
-  // Whether this computer can encode AAC (Electron may not have the system's encoder); WAV is chosen when not.
-  const [aac, setAAC] = useState<boolean | null>(null);
+  // The computer's own AAC encoder (services/m4a.ts: afconvert on the Mac, Media Foundation on Windows); WAV when none.
+  const [aac, setAAC] = useState<M4AEncoder | false | null>(null);
   useEffect(() => {
     let live = true;
-    void Mp4Writer.aacSupported(s.exportSampleRate, 256_000).then(v => {
+    void m4aEncoder().then(v => {
       if (!live) return;
-      setAAC(v);
+      setAAC(v ?? false);
       if (!v && s.exportFormat === 'aac256') { s.exportFormat = 'wav24'; s.changed(); }
     });
     return () => { live = false; };
-  }, [s.exportSampleRate]);
+  }, []);
   const phase = s.exportPhase;
   useEffect(() => {
     if (phase.kind !== 'rendering') return;
@@ -123,15 +125,16 @@ export function ExportSheet() {
             {s.exportVideo ? <VideoOptions /> : (
               <div className="form-row"><span className="form-label">{L('形式', 'Format')}</span><span className="segmented">
                 <button className={s.exportFormat === 'wav24' ? 'on' : ''} onClick={() => { s.exportFormat = 'wav24'; s.changed(); }}>{L('WAV（24bit）', 'WAV (24-bit)')}</button>
-                <button className={s.exportFormat === 'aac256' ? 'on' : ''} disabled={aac === false}
-                  title={aac === false ? L('このパソコンには AAC の書き出し機能がないため使えません（WAV を使ってください）', 'Not available: this computer has no AAC encoder (use WAV)') : ''}
-                  onClick={() => { s.exportFormat = 'aac256'; s.changed(); }}>{L('M4A（AAC 256kbps）', 'M4A (AAC 256 kbps)')}</button>
+                <button className={s.exportFormat === 'aac256' ? 'on' : ''} disabled={!aac}
+                  title={aac === null ? L('確認中…', 'Checking…') : aac === false ? L('このパソコンには AAC の書き出し機能がないため使えません（WAV を使ってください）', 'Not available: this computer has no AAC encoder (use WAV)') : ''}
+                  onClick={() => { s.exportFormat = 'aac256'; s.changed(); }}>{L('M4A（AAC）', 'M4A (AAC)')}{aac ? ` ${aac.kbps} kbps` : ''}</button>
               </span></div>
             )}
             {!s.exportVideo && aac === false && <div className="caption">{L('このパソコンでは M4A（AAC）に書き出せないため、WAV で書き出します。', 'This computer cannot write M4A (AAC), so the mix is exported as WAV.')}</div>}
             <div className="form-row"><span className="form-label">{L('サンプルレート', 'Sample Rate')}</span><span className="segmented">
               {[44100, 48000].map(r => <button key={r} className={s.exportSampleRate === r ? 'on' : ''} onClick={() => { s.exportSampleRate = r; s.changed(); }}>{r === 44100 ? '44.1 kHz' : '48 kHz'}</button>)}
             </span></div>
+            {!s.exportVideo && <Recommended aac={!!aac} />}
             <label className="check"><input type="checkbox" checked={s.exportNormalize} onChange={() => s.toggle('exportNormalize')} />{L('音割れ防止（ピークを −1 dB に正規化）', 'Prevent clipping (normalize peaks to −1 dB)')}</label>
             <div className="caption">{L('正規化をオンにすると、音量の確認のため2回処理するので少し時間がかかります（ミックス波形ができていれば1回で済みます）。', 'With normalization on, the mix is rendered twice to measure the level, so it takes a little longer (once, if the mix waveform is ready).')}</div>
           </div>
@@ -163,3 +166,33 @@ export function ExportSheet() {
     </div>
   );
 }
+
+/** The format that keeps what the tracks' own files have (services/sourceInfo.ts), with a button to choose it. */
+function Recommended({ aac }: { aac: boolean }) {
+  const s = useStore();
+  const tracks = [...s.clips, ...s.layers];
+  const key = tracks.map(c => c.url).join('|');
+  const rec = useMemo(() => recommend(tracks.map(c => sourceInfo(c.url, c.duration)).filter((i): i is SourceInfo => i != null)), [key]);
+  if (!rec) return null;
+  const format = rec.format === 'aac256' && !aac ? 'wav24' : rec.format;
+  const chosen = s.exportFormat === format && s.exportSampleRate === rec.sampleRate;
+  const label = `${format === 'wav24' ? L('WAV（24bit）', 'WAV (24-bit)') : L('M4A（AAC）', 'M4A (AAC)')} · ${rec.sampleRate === 44100 ? '44.1 kHz' : '48 kHz'}`;
+  const why = rec.reason === 'lossless'
+    ? L('元の曲に非圧縮（ロスレス）の音源があるので、その音質のまま残せる WAV がおすすめです。', 'Some tracks are lossless, so WAV keeps their full quality.')
+    : rec.reason === 'highLossy'
+      ? L('元の曲は高音質の圧縮音源です。M4A にするともう一度圧縮されて少し劣化するので、SoundCloud などに上げるなら WAV がおすすめです（聞くだけなら M4A でも十分）。', 'The tracks are high-quality compressed files. M4A would compress them once more and lose a little, so WAV is best for uploading (e.g. to SoundCloud); M4A is fine just for listening.')
+      : format === 'aac256'
+        ? L('元の曲はビットレートの低い圧縮音源なので、WAV にしても音質は上がりません。小さく済む M4A で十分です。', 'The tracks are low-bit-rate compressed files: WAV would not sound better, only be bigger. M4A is enough.')
+        : L('元の曲はビットレートの低い圧縮音源です（このパソコンでは M4A を書き出せないので WAV）。', 'The tracks are low-bit-rate compressed files (this computer cannot write M4A, so WAV).');
+  return (
+    <div className="recommend">
+      <div className="recommend-head">
+        <span>{L('おすすめ', 'Recommended')}: <b>{label}</b></span>
+        <button className="btn small" disabled={chosen} onClick={() => { s.exportFormat = format; s.exportSampleRate = rec.sampleRate; s.changed(); }}>{chosen ? L('選択中', 'Selected') : L('これにする', 'Use this')}</button>
+      </div>
+      <div className="caption">{why}</div>
+      <div className="caption mono faint">{L('元の曲', 'Tracks')}: {rec.sources}</div>
+    </div>
+  );
+}
+

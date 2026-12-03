@@ -1299,5 +1299,13 @@
  "The audio files of these tracks could not be found:\n{0}": "找不到以下曲目的音频文件：\n{0}",
  "The clipboard holds no DJAW tracks (two tracks and their transition).\nSelect a track in another mix and copy it with Ctrl+C (⌘C on the Mac).": "剪贴板中没有 DJAW 的曲目（2 首曲目及其过渡）。\n请在另一个混音中选择曲目，然后按 Ctrl+C（Mac 上为 ⌘C）复制。",
  "Evens out the tracks around their average level (very loud masters are brought down to −5 LUFS, leaving room to overlap them)": "消除曲目之间的差异，统一到平均响度（响度过高的母带会降到 −5 LUFS，留出叠加时的余量）",
- "Dashed: the level heard (both are turned down a little where together they would be too loud)": "虚线：实际听到的音量（两首合起来过响的地方会把两首都稍微调低）"
+ "Dashed: the level heard (both are turned down a little where together they would be too loud)": "虚线：实际听到的音量（两首合起来过响的地方会把两首都稍微调低）",
+ "M4A (AAC)": "M4A（AAC）",
+ "Some tracks are lossless, so WAV keeps their full quality.": "部分曲目是无损音源，WAV 可以完整保留其音质。",
+ "The tracks are high-quality compressed files. M4A would compress them once more and lose a little, so WAV is best for uploading (e.g. to SoundCloud); M4A is fine just for listening.": "曲目是高音质的压缩音源。转成 M4A 会再压缩一次、略有损失，因此上传（如 SoundCloud）时推荐 WAV；只是收听的话 M4A 也足够。",
+ "The tracks are low-bit-rate compressed files: WAV would not sound better, only be bigger. M4A is enough.": "曲目是低码率的压缩音源：WAV 不会更好听，只会更大。M4A 就足够了。",
+ "The tracks are low-bit-rate compressed files (this computer cannot write M4A, so WAV).": "曲目是低码率的压缩音源（这台电脑无法导出 M4A，因此使用 WAV）。",
+ "Selected": "已选择",
+ "Use this": "使用此项",
+ "This computer has no AAC (M4A) encoder. Please export as WAV.": "这台电脑没有 AAC（M4A）编码器。请导出为 WAV。"
 }

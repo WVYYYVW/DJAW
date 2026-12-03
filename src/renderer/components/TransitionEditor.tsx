@@ -12,7 +12,7 @@ import { showContextMenu } from './ContextMenu';
 import { GridSelect, snapBeats, gridStep, beatFraction } from './GridSelect';
 import { ShownName } from '../../core/defaultNames';
 
-type Target = 'incoming' | 'outgoing' | 'mirror';
+type Target = 'incoming' | 'outgoing';
 type Grab = { kind: 'point' | 'bend'; id: string } | null;
 interface Sel { kind: LaneKind; incoming: boolean; id: string }
 
@@ -207,7 +207,6 @@ function LaneCanvas({ clipID, kind, lanes, totalBeats, colorOut, colorIn, target
   const commit = (pts: AutoPoint[]) => {
     const id = clipID;
     let l = Lanes.setPoints(lanes, kind, editIncoming, pts);
-    if (target === 'mirror' && !Lane.isEffect(kind) && !Lane.isStem(kind)) l = Lanes.mirrorToOutgoing(l, kind);
     store.setLanes(id, l, false);
   };
   const begin = () => { if (!began.current) { store.pushUndo(); store.isInteracting = true; began.current = true; } };
@@ -260,7 +259,6 @@ function LaneCanvas({ clipID, kind, lanes, totalBeats, colorOut, colorIn, target
         cur[k].bend = AutoPt.bend(cur[k], cur[k + 1], Math.min(1, Math.max(0, yVal(py, h))));
       }
       let l = Lanes.setPoints(lanesNow, kind, editIncoming, cur);
-      if (target === 'mirror' && !Lane.isEffect(kind) && !Lane.isStem(kind)) l = Lanes.mirrorToOutgoing(l, kind);
       store.setLanes(clipID, l, false);
     };
     const up = () => {
@@ -328,7 +326,7 @@ function BarRuler({ totalBeats, range }: { totalBeats: number; range: [number, n
 export function TransitionEditor({ id }: { id: string }) {
   const s = useStore();
   const i = s.index(id);
-  const [target, setTarget] = useState<Target>('mirror');
+  const [target, setTarget] = useState<Target>('outgoing');
   const [page, setPage] = useState(0);
   // The lanes fill the editor's height: they grow when there is room (up to 3× their usual height) and shrink when
   // there is not, so every lane of the page is visible without scrolling (down to about a third).
@@ -387,7 +385,6 @@ export function TransitionEditor({ id }: { id: string }) {
     const k = pts.findIndex(p => p.id === sel.id);
     if (k <= 0 || k >= pts.length - 1) return;
     let l = Lanes.setPoints(lanes, sel.kind, sel.incoming, pts.filter(p => p.id !== sel.id));
-    if (target === 'mirror' && !Lane.isEffect(sel.kind) && !Lane.isStem(sel.kind)) l = Lanes.mirrorToOutgoing(l, sel.kind);
     s.setLanes(id, l);
     setSel(null);
   }
@@ -399,7 +396,6 @@ export function TransitionEditor({ id }: { id: string }) {
     if (dx && k > 0 && k < pts.length - 1) pts[k].x = Math.min(pts[k + 1].x, Math.max(pts[k - 1].x, pts[k].x + dx));
     pts[k].y = Math.min(1, Math.max(0, pts[k].y + dy));
     let l = Lanes.setPoints(lanes, sel.kind, sel.incoming, pts);
-    if (target === 'mirror' && !Lane.isEffect(sel.kind) && !Lane.isStem(sel.kind)) l = Lanes.mirrorToOutgoing(l, sel.kind);
     s.setLanes(id, l);
   };
   const posLabel = (x: number) => {
@@ -430,13 +426,13 @@ export function TransitionEditor({ id }: { id: string }) {
         ) : <>
           <div className="te-toolbar">
             <div className="segmented">
-              {[L('フェーダー・EQ', 'Fader / EQ'), 'FX', L('ステム', 'Stems')].map((t, k) => <button key={k} title={k === 2 ? L('ステム（歌・ドラム・ベース・メロディ）', 'Stems (vocals · drums · bass · melody)') : undefined} className={page === k ? 'on' : ''} onClick={() => { setPage(k); if (k !== 0 && target === 'mirror') setTarget('outgoing'); }}>{t}</button>)}
+              {[L('フェーダー・EQ', 'Fader / EQ'), 'FX', L('ステム', 'Stems')].map((t, k) => <button key={k} title={k === 2 ? L('ステム（歌・ドラム・ベース・メロディ）', 'Stems (vocals · drums · bass · melody)') : undefined} className={page === k ? 'on' : ''} onClick={() => setPage(k)}>{t}</button>)}
             </div>
             <span className="dim">{L('描く線', 'Edit')}</span>
             <div className="segmented">
-              {(['incoming', 'outgoing', 'mirror'] as Target[]).filter(x => page === 0 || x !== 'mirror').map(x => (
+              {(['incoming', 'outgoing'] as Target[]).map(x => (
                 <button key={x} className={target === x ? 'on' : ''} onClick={() => setTarget(x)}>
-                  {x === 'incoming' ? L('入る側', 'Incoming') : x === 'outgoing' ? L('出る側', 'Outgoing') : L('対称', 'Mirrored')}
+                  {x === 'incoming' ? L('入る側', 'Incoming') : L('出る側', 'Outgoing')}
                 </button>
               ))}
             </div>

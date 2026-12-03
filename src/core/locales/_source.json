@@ -881,7 +881,7 @@
  "Apply a transition recipe (Cut In … Long Mix)": "つなぎ方を適用（カットイン〜ロングミックス）",
  "Analyse & auto-mix everything": "曲を解析して全体を自動ミックス",
  "Auto-arrange (order too)": "おまかせミックス（曲順も自動）",
- "Tracks": "曲",
+ "Tracks": "元の曲",
  "Select previous / next track": "前 / 次の曲を選択",
  "Move earlier / later in the mix": "曲順を前 / 後ろへ",
  "Move the entry 1 bar (Shift 4 bars, Alt 1 beat)": "つなぐ位置を1小節移動（Shift で4小節、Alt で1拍）",
@@ -1121,7 +1121,7 @@
  "almost done": "まもなく",
  "about {0} s left": "残り 約{0}秒",
  "about {0} min {1}left": "残り 約{0}分{1?}",
- "Checking…": "更新を確認中…",
+ "Checking…": "確認中…",
  "Downloading {0} {1}%": "{0} をダウンロード中 {1}%",
  "Verifying {0}…": "{0} を確認中…",
  "Preparing {0}…": "{0} を準備中…",
@@ -1299,5 +1299,13 @@
  "The audio files of these tracks could not be found:\n{0}": "次の曲の音声ファイルが見つかりません:\n{0}",
  "The clipboard holds no DJAW tracks (two tracks and their transition).\nSelect a track in another mix and copy it with Ctrl+C (⌘C on the Mac).": "クリップボードに DJAW の曲（2曲とつなぎ）がありません。\nほかのミックスで曲を選んで Ctrl+C（Mac は ⌘C）でコピーしてください。",
  "Evens out the tracks around their average level (very loud masters are brought down to −5 LUFS, leaving room to overlap them)": "曲ごとの差をなくし、平均の大きさにそろえます（音圧の高すぎる曲は −5 LUFS まで下げて、重ねても割れない余裕を残します）",
- "Dashed: the level heard (both are turned down a little where together they would be too loud)": "点線：実際の音量（2曲の合計が大きすぎる所は両方を少し下げます）"
+ "Dashed: the level heard (both are turned down a little where together they would be too loud)": "点線：実際の音量（2曲の合計が大きすぎる所は両方を少し下げます）",
+ "M4A (AAC)": "M4A（AAC）",
+ "Some tracks are lossless, so WAV keeps their full quality.": "元の曲に非圧縮（ロスレス）の音源があるので、その音質のまま残せる WAV がおすすめです。",
+ "The tracks are high-quality compressed files. M4A would compress them once more and lose a little, so WAV is best for uploading (e.g. to SoundCloud); M4A is fine just for listening.": "元の曲は高音質の圧縮音源です。M4A にするともう一度圧縮されて少し劣化するので、SoundCloud などに上げるなら WAV がおすすめです（聞くだけなら M4A でも十分）。",
+ "The tracks are low-bit-rate compressed files: WAV would not sound better, only be bigger. M4A is enough.": "元の曲はビットレートの低い圧縮音源なので、WAV にしても音質は上がりません。小さく済む M4A で十分です。",
+ "The tracks are low-bit-rate compressed files (this computer cannot write M4A, so WAV).": "元の曲はビットレートの低い圧縮音源です（このパソコンでは M4A を書き出せないので WAV）。",
+ "Selected": "選択中",
+ "Use this": "これにする",
+ "This computer has no AAC (M4A) encoder. Please export as WAV.": "このパソコンには AAC（M4A）の書き出し機能がありません。WAV で書き出してください。"
 }

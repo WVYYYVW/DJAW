@@ -54,7 +54,7 @@ export class Mp4Writer {
   /** Whether the GPU's H.264 encoder takes this size (Windows: NVIDIA / Intel / AMD through Media Foundation;
    *  Mac: VideoToolbox). */
   static async hardwareVideoSupported(v: Mp4Video) {
-    try { return !!(await VideoEncoder.isConfigSupported(Mp4Writer.videoConfig(v, 'prefer-hardware'))).supported; } catch { return false; }
+    try { return !!(await answer(VideoEncoder.isConfigSupported(Mp4Writer.videoConfig(v, 'prefer-hardware')))).supported; } catch { return false; }
   }
 
   /** H.264 High profile at a level that fits the frame size. */
@@ -62,7 +62,7 @@ export class Mp4Writer {
 
   /** Whether this computer can encode AAC (Chromium uses the system's encoder: Windows / macOS have one). */
   static async aacSupported(sampleRate: number, bitrate: number) {
-    try { return !!(await AudioEncoder.isConfigSupported({ codec: 'mp4a.40.2', sampleRate, numberOfChannels: 2, bitrate })).supported; } catch { return false; }
+    try { return !!(await answer(AudioEncoder.isConfigSupported({ codec: 'mp4a.40.2', sampleRate, numberOfChannels: 2, bitrate }))).supported; } catch { return false; }
   }
 
   /** `audioCodec` 'opus' (48 kHz only) is the fallback for videos where AAC is not available. */
@@ -75,7 +75,7 @@ export class Mp4Writer {
       type Mode = 'prefer-hardware' | 'prefer-software' | 'no-preference';
       const order: Mode[] = video.hardware ? ['prefer-hardware', 'no-preference', 'prefer-software'] : ['prefer-software', 'no-preference'];
       for (const m of order) {
-        try { if ((await VideoEncoder.isConfigSupported(Mp4Writer.videoConfig(video, m))).supported) { mode = m; break; } } catch { /* next */ }
+        try { if ((await answer(VideoEncoder.isConfigSupported(Mp4Writer.videoConfig(video, m)))).supported) { mode = m; break; } } catch { /* next */ }
       }
       if (!mode) throw new Error(L('このパソコンでは H.264 の映像を書き出せません。', 'H.264 video encoding is not available on this computer.'));
     }
@@ -136,3 +136,12 @@ export class Mp4Writer {
     if (!this.fdClosed) { this.fdClosed = true; try { fs.closeSync(this.fd); } catch { /* closed */ } }
   }
 }
+
+/**
+ * A WebCodecs "is this supported?" answer, or "no" after 4 s: on some computers the AAC check never answers (at
+ * 48 kHz), and an export waiting for it never finished.
+ */
+function answer<T extends { supported?: boolean }>(p: Promise<T>): Promise<T> {
+  return Promise.race([p, new Promise<T>(resolve => setTimeout(() => resolve({ supported: false } as T), 4000))]);
+}
+

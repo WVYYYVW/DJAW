@@ -1299,5 +1299,13 @@
  "The audio files of these tracks could not be found:\n{0}": "다음 곡의 오디오 파일을 찾을 수 없습니다:\n{0}",
  "The clipboard holds no DJAW tracks (two tracks and their transition).\nSelect a track in another mix and copy it with Ctrl+C (⌘C on the Mac).": "클립보드에 DJAW 곡(2곡과 트랜지션)이 없습니다.\n다른 믹스에서 곡을 선택하고 Ctrl+C(Mac에서는 ⌘C)로 복사하세요.",
  "Evens out the tracks around their average level (very loud masters are brought down to −5 LUFS, leaving room to overlap them)": "곡 사이의 차이를 없애고 평균 음량에 맞춥니다(음압이 너무 높은 곡은 −5 LUFS까지 낮춰 겹칠 여유를 남깁니다)",
- "Dashed: the level heard (both are turned down a little where together they would be too loud)": "점선: 실제로 들리는 음량(두 곡의 합이 너무 큰 곳은 둘 다 조금 낮춥니다)"
+ "Dashed: the level heard (both are turned down a little where together they would be too loud)": "점선: 실제로 들리는 음량(두 곡의 합이 너무 큰 곳은 둘 다 조금 낮춥니다)",
+ "M4A (AAC)": "M4A(AAC)",
+ "Some tracks are lossless, so WAV keeps their full quality.": "일부 곡이 무손실 음원이므로, 음질을 그대로 남기는 WAV를 추천합니다.",
+ "The tracks are high-quality compressed files. M4A would compress them once more and lose a little, so WAV is best for uploading (e.g. to SoundCloud); M4A is fine just for listening.": "곡들은 고음질 압축 음원입니다. M4A로 만들면 한 번 더 압축되어 조금 손실되므로, SoundCloud 등에 올린다면 WAV를 추천합니다(듣기만 한다면 M4A로도 충분).",
+ "The tracks are low-bit-rate compressed files: WAV would not sound better, only be bigger. M4A is enough.": "곡들은 비트레이트가 낮은 압축 음원이라 WAV로 해도 음질이 좋아지지 않고 파일만 커집니다. M4A로 충분합니다.",
+ "The tracks are low-bit-rate compressed files (this computer cannot write M4A, so WAV).": "곡들은 비트레이트가 낮은 압축 음원입니다(이 컴퓨터에서는 M4A를 내보낼 수 없어 WAV).",
+ "Selected": "선택됨",
+ "Use this": "이것으로",
+ "This computer has no AAC (M4A) encoder. Please export as WAV.": "이 컴퓨터에는 AAC(M4A) 인코더가 없습니다. WAV로 내보내세요."
 }

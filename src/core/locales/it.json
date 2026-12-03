@@ -1299,5 +1299,13 @@
  "The audio files of these tracks could not be found:\n{0}": "Impossibile trovare i file audio di questi brani:\n{0}",
  "The clipboard holds no DJAW tracks (two tracks and their transition).\nSelect a track in another mix and copy it with Ctrl+C (⌘C on the Mac).": "Gli appunti non contengono brani DJAW (due brani e la loro transizione).\nSeleziona un brano in un altro mix e copialo con Ctrl+C (⌘C su Mac).",
  "Evens out the tracks around their average level (very loud masters are brought down to −5 LUFS, leaving room to overlap them)": "Uniforma i brani intorno al loro livello medio (i master molto forti vengono abbassati a −5 LUFS per lasciare margine nelle sovrapposizioni)",
- "Dashed: the level heard (both are turned down a little where together they would be too loud)": "Tratteggio: il livello che si sente (dove insieme sarebbero troppo forti, entrambi vengono abbassati un po’)"
+ "Dashed: the level heard (both are turned down a little where together they would be too loud)": "Tratteggio: il livello che si sente (dove insieme sarebbero troppo forti, entrambi vengono abbassati un po’)",
+ "M4A (AAC)": "M4A (AAC)",
+ "Some tracks are lossless, so WAV keeps their full quality.": "Alcuni brani sono lossless, quindi il WAV ne conserva tutta la qualità.",
+ "The tracks are high-quality compressed files. M4A would compress them once more and lose a little, so WAV is best for uploading (e.g. to SoundCloud); M4A is fine just for listening.": "I brani sono file compressi di alta qualità. L’M4A li comprimerebbe di nuovo perdendo un po’, quindi per caricarli (ad es. su SoundCloud) è meglio il WAV; per ascoltare basta l’M4A.",
+ "The tracks are low-bit-rate compressed files: WAV would not sound better, only be bigger. M4A is enough.": "I brani sono file compressi a basso bitrate: il WAV non suonerebbe meglio, sarebbe solo più grande. Basta l’M4A.",
+ "The tracks are low-bit-rate compressed files (this computer cannot write M4A, so WAV).": "I brani sono file compressi a basso bitrate (questo computer non può scrivere M4A, quindi WAV).",
+ "Selected": "Selezionato",
+ "Use this": "Usa questo",
+ "This computer has no AAC (M4A) encoder. Please export as WAV.": "Questo computer non ha un encoder AAC (M4A). Esporta in WAV."
 }

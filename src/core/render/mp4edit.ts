@@ -20,7 +20,8 @@ const measured = new Map<string, Promise<number>>();
 export function encoderDelay(codec: string, sampleRate: number, bitrate: number): Promise<number> {
   const key = `${codec}/${sampleRate}/${bitrate}`;
   let p = measured.get(key);
-  if (!p) { p = measure(codec, sampleRate, bitrate).catch(() => 0); measured.set(key, p); }
+  // (An encoder that never answers counts as none: 0 after 5 s, rather than an export that waits forever.)
+  if (!p) { p = Promise.race([measure(codec, sampleRate, bitrate).catch(() => 0), new Promise<number>(r => setTimeout(() => r(0), 5000))]); measured.set(key, p); }
   return p;
 }
 

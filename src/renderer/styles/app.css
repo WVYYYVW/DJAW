@@ -792,3 +792,8 @@ button.update-chip.failed { background: rgba(255,110,90,0.18); color: #ffb3a6; }
 .pair-toast b { font-size: 12.5px; }
 .pair-toast span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @keyframes pair-toast-in { from { opacity: 0; transform: translate(-50%, 6px); } }
+
+/* Export sheet: the recommended format (ExportSheet.tsx: Recommended). */
+.recommend { border: 1px solid var(--line2); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; background: rgba(255,255,255,0.025); }
+.recommend-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.recommend .caption { margin: 0; }
