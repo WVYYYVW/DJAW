@@ -397,7 +397,7 @@ const loudTrack = (f: number, seconds: number, bpm = 170, offbeat = false) => {
 };
 const rmsDb = (x: Float32Array, from: number, to: number) => { let e = 0; const i0 = Math.round(from * sr), i1 = Math.round(to * sr); for (let i = i0; i < i1; i++) e += x[i] * x[i]; return 10 * Math.log10(e / (i1 - i0)); };
 
-test('in a transition the leading track keeps its level: the other one gives way, not the whole mix', async () => {
+test('in a transition each track sounds as drawn: none drops out (the limiter turns the sum down evenly)', async () => {
   // (The incoming kicks fall between the outgoing ones, so how much of the outgoing track is in the mix can be measured.)
   const a = loudTrack(110, 80), b = loudTrack(147, 80, 170, true), silent = new Float32Array(80 * sr);
   const bar = 4 * 60 / 170;
@@ -407,24 +407,24 @@ test('in a transition the leading track keeps its level: the other one gives way
     for (let i = Math.round(from * sr); i < Math.round(to * sr); i++) { xy += mix[i] * alone[i]; xx += alone[i] * alone[i]; }
     return 20 * Math.log10(xy / xx);
   };
-  for (const style of ['bassSwap', 'flat'] as const) {
+  const full = () => [pt(0, 1), pt(1, 1)];
+  const cases = {
+    // Both faders left up.
+    flat: { inVolume: full(), outVolume: full() },
+    // The user's mix (hff.djaw): the incoming one at full from the start, the outgoing one held up and faded late.
+    lateFade: { inVolume: full(), outVolume: [pt(0, 1, -1), pt(1, 0)] },
+  };
+  for (const [name, l] of Object.entries(cases)) {
     const ca = clip('a', 170, 80, 0), cb = clip('b', 170, 80, 0);
-    ca.mixOutBar = 40; cb.transitionBars = 16;
-    if (style === 'bassSwap') cb.transition = 'bassSwap';
-    else {
-      // Both faders left up for the whole transition (drawn lanes all at full): the outgoing track keeps leading.
-      cb.transition = 'custom';
-      const full = () => [pt(0, 1), pt(1, 1)];
-      cb.lanes = { inVolume: full(), outVolume: full(), inLow: full(), outLow: full(), inMid: full(), outMid: full(), inHigh: full(), outHigh: full() };
-    }
+    ca.mixOutBar = 40; cb.transitionBars = 16; cb.transition = 'custom';
+    cb.lanes = { inLow: full(), outLow: full(), inMid: full(), outMid: full(), inHigh: full(), outHigh: full(), ...l };
     const mix = await render([ca, cb], 170, 110, { a, b });
     const alone = await render([ca, cb], 170, 110, { a, b: silent });
     const t0 = mix.clips[1].start;
-    const last = style === 'bassSwap' ? 7 : 15;
-    for (let k = 1; k < last; k++) {
-      const d = share(mix.out, alone.out, t0 + k * bar, t0 + (k + 1) * bar);
-      assert.ok(d > -1, `${style}, bar ${k}: the outgoing track is ${d.toFixed(2)} dB quieter in the mix than alone`);
-    }
+    const d: number[] = [];
+    for (let k = 1; k < 13; k++) d.push(share(mix.out, alone.out, t0 + k * bar, t0 + (k + 1) * bar));
+    const lo = Math.min(...d), hi = Math.max(...d);
+    assert.ok(lo > -9 && hi - lo < 3, `${name}: the outgoing track in the mix, bar by bar (dB against it alone): ${d.map(x => x.toFixed(1)).join(' ')}`);
     assert.ok(peakOf(mix.out) <= Math.pow(10, -0.5 / 20) + 1e-4, `peak ${peakOf(mix.out)}`);
   }
 });

@@ -78,8 +78,6 @@ function bandKill(band: BandSwap, x: number, incoming: boolean) {
 }
 
 const switchByLanes = new WeakMap<object, number>();
-const leadByLanes = new WeakMap<object, number>();
-const leadByStyle = new Map<string, number>();
 
 /** How much of a track is heard with this curve (its level, bands and stems). */
 function curveWeight(cv: Curve) {
@@ -161,30 +159,6 @@ export const Automation = {
       if (margin > 0 ? wi <= wo + margin : wi < wo) lastBehind = k;
     }
     return Math.min(1, (lastBehind + 1) / n);
-  },
-
-  /**
-   * Until where in the transition (0…1) the outgoing track leads for the mix's levels (render/limiter.ts: Yield): as
-   * long as the incoming one is not clearly louder. (Both at full — faders left up — the outgoing one keeps leading.)
-   */
-  leadPoint(c: Clip): number {
-    const custom = c.transition === 'custom' && c.lanes ? c.lanes : null;
-    const key = custom ? null : `${c.transition}|${JSON.stringify(transitionShape(c))}`;
-    const known = custom ? leadByLanes.get(custom) : leadByStyle.get(key!);
-    if (known != null) return known;
-    const v = Automation.computeSwitchPoint(c, 0.05);
-    if (custom) leadByLanes.set(custom, v); else { if (leadByStyle.size > 500) leadByStyle.clear(); leadByStyle.set(key!, v); }
-    return v;
-  },
-
-  /** Timeline time until which the track before clip `i` leads (see leadPoint). */
-  leadTime(clips: Clip[], i: number, master: number): number {
-    const c = clips[i];
-    if (i <= 0) return c.start;
-    const ts = transitionStart(c, master);
-    const len = Math.min(clipEnd(clips[i - 1], master), clipEnd(c, master)) - ts;
-    if (!(len > 0.001)) return c.start;
-    return Math.max(c.start, ts + Automation.leadPoint(c) * len);
   },
 
   /** Timeline time at which clip `i` takes over from the track before it (its start for the first track). */

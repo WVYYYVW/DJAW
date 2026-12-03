@@ -11,7 +11,7 @@ import { DJEQ, Echo, Reverb } from './dsp';
 import { FXKernel } from './fxkernel';
 import { AudioSource } from './source';
 import { MAX_BLOCK, StretchPool, Stretcher } from './stretch';
-import { Limiter, Yield } from './limiter';
+import { Limiter } from './limiter';
 import { Vinyl } from './vinyl';
 import { turntableBuffer } from './turntable';
 import { SamplerInput, SamplerVoice } from '../sampler';
@@ -376,10 +376,6 @@ export class RenderSession {
   /** Frame of the next rendered frame: `limiter.lookahead` ahead of the output (the limiter's delay). */
   private renderFrame: number;
   private readonly limiter: Limiter | null;
-  /** Before the limiter: the track not leading a transition gives way (limiter.ts: Yield). */
-  private readonly yielder: Yield | null;
-  /** When each track takes over from the one before, for the levels (Automation.leadTime). */
-  private switches: number[];
   private primed = false;
   readonly startFrame: number;
   private readonly ownKey: string;
@@ -388,9 +384,6 @@ export class RenderSession {
   private layerKey = '';
   readonly L = new Float32Array(CHUNK);
   readonly R = new Float32Array(CHUNK);
-  /** The tracks giving way in a transition (mixed into L / R by the Yield stage). */
-  private readonly FL = new Float32Array(CHUNK);
-  private readonly FR = new Float32Array(CHUNK);
 
   private constructor(o: SessionOptions) {
     this.sampleRate = o.sampleRate;
@@ -413,8 +406,6 @@ export class RenderSession {
     this.absoluteFrame = this.startFrame;
     this.renderFrame = this.startFrame;
     this.limiter = o.limit === false ? null : new Limiter(o.sampleRate);
-    this.yielder = o.limit === false ? null : new Yield(o.sampleRate);
-    this.switches = o.clips.map((_, i) => Automation.leadTime(o.clips, i, o.master));
     for (const i of o.indices ?? o.clips.map((_, k) => k)) {
       if (i < 0 || i >= o.clips.length) continue;
       const c = o.clips[i];
@@ -523,19 +514,17 @@ export class RenderSession {
   renderNext(): number {
     const lim = this.limiter;
     if (lim && !this.primed) {
-      // Render the look-ahead (of the yield stage and the limiter) first, so the output is not late.
+      // Render the limiter's look-ahead first, so the output is not late.
       this.primed = true;
-      for (let left = lim.lookahead + (this.yielder?.lookahead ?? 0); left > 0;) {
+      for (let left = lim.lookahead; left > 0;) {
         const n = Math.min(left, this.nextChunk);
         this.renderMix(n);
-        this.yielder?.process(this.L, this.R, this.FL, this.FR, n);
         lim.process(this.L, this.R, n);
         left -= n;
       }
     }
     const n = this.nextChunk;
     this.renderMix(n);
-    this.yielder?.process(this.L, this.R, this.FL, this.FR, n);
     lim?.process(this.L, this.R, n);
     this.absoluteFrame += n;
     return n;
@@ -546,7 +535,6 @@ export class RenderSession {
     this.renderOwn(n);
     for (const l of this.layerSessions) {
       l.renderOwn(n);
-      // (A layered track's own session has no transitions: all of it is in its L / R.)
       for (let k = 0; k < n; k++) { this.L[k] += l.L[k]; this.R[k] += l.R[k]; }
     }
   }
@@ -567,29 +555,15 @@ export class RenderSession {
     const beat = (t - this.gridOffset) * this.master / 60;
     this.L.fill(0, 0, n);
     this.R.fill(0, 0, n);
-    this.FL.fill(0, 0, n);
-    this.FR.fill(0, 0, n);
     for (const v of this.voices) {
       const fixed = this.fixed.get(v.index);
       const s = fixed ?? Automation.state(this.clips, v.index, t, this.master, this.ends);
       const lead = fixed ? 0 : v.stemLead;
       const ahead = lead > 0 ? Automation.state(this.clips, v.index, this.tempo.referenceAtReal((this.renderFrame + n / 2) / sr + lead), this.master, this.ends) : null;
-      const gives = this.yielder != null && !fixed && this.givesWay(v.index, t);
-      v.render(n, s, bpm, beat, 0.02, gives ? this.FL : this.L, gives ? this.FR : this.R, ahead);
+      v.render(n, s, bpm, beat, 0.02, this.L, this.R, ahead);
     }
     this.sampler?.render(this.renderFrame, n, this.L, this.R);
     this.renderFrame += n;
-  }
-
-  /**
-   * Whether track i is the one giving way at time t: coming in while the track before still leads, or going out once
-   * the next one has taken over.
-   */
-  private givesWay(i: number, t: number) {
-    const c = this.clips[i], next = this.clips[i + 1];
-    if (i > 0 && t < this.switches[i] && t < this.ends[i - 1]) return true;
-    if (next && t >= next.start && t >= this.switches[i + 1]) return true;
-    return false;
   }
 
   /** Takes over changed levels / EQ / effects / curves without starting again. False when audio moves in time. */
@@ -599,7 +573,6 @@ export class RenderSession {
     if (ls.length !== this.layerSessions.length || (ls.length && RenderSession.structureKey(ls, master) !== this.layerKey)) return false;
     this.clips = clips;
     this.ends = clips.map(c => clipEnd(c, master));
-    this.switches = clips.map((_, i) => Automation.leadTime(clips, i, master));
     this.layerSessions.forEach((l, k) => l.update([ls[k]], master));
     return true;
   }
