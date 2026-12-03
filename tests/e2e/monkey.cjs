@@ -137,6 +137,12 @@ const tracks = [['Monkey A 128', 128, 220, 80], ['Monkey B 132', 132, 196, 70], 
           const l = s.layers[s.layers.length - 1];
           if (l) s.setLayerParts(l.id, parts);
         }],
+        // Two tracks with their transition, copied and pasted into the same mix (the way it goes into another window).
+        ['copy & paste 2 tracks', 2, () => ({ k: rnd(), at: rnd() }), ({ k, at }) => {
+          const s = window.djaw; if (s.clips.length < 2 || s.clips.length > 7) return;
+          s.selectedClipID = s.clips[Math.floor(k * s.clips.length)].id;
+          const p = s.pairPayload(); if (p) s.insertPair(JSON.parse(JSON.stringify(p)), Math.floor(at * (s.clips.length + 1)));
+        }],
         ['undo / redo', 6, () => ({ n: int(1, 6), redo: rnd() < 0.4 }), ({ n, redo }) => { const s = window.djaw; for (let i = 0; i < n; i++) redo ? s.redo() : s.undo(); }],
         ['panel tab', 5, () => ({ tab: pick(tabs), k: rnd() }), ({ tab, k }) => { const s = window.djaw; const c = s.clips[Math.floor(k * s.clips.length)]; if (c) s.selectedClipID = c.id; s.openPanel(tab); s.changed(); }],
         ['maximize panel', 2, () => ({}), () => window.djaw.togglePanelMaximized()],
@@ -163,7 +169,7 @@ const tracks = [['Monkey A 128', 128, 220, 80], ['Monkey B 132', 132, 196, 70], 
         ['click the ruler', 2, () => ({ x0: rnd(), y0: 0.5, dx: 0, dy: 0, mods: [], open: 'transition' }), { ui: '.bar-ruler' }],
         ['drag the name card', 2, () => ({ x0: rnd(), y0: 0.5, dx: (rnd() - 0.5) * 0.5, dy: 0, mods: [], open: 'track' }), { ui: '.card-strip-canvas' }],
         ['drag in the overview', 1, () => ({ x0: rnd(), y0: rnd(), dx: (rnd() - 0.5) * 0.3, dy: 0, mods: [], open: 'overview' }), { ui: '.overview canvas, .panel-body canvas' }],
-        ['keys', 3, () => ({ keys: Array.from({ length: int(1, 3) }, () => pick(['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'Escape', 'Control+z', 'Control+Shift+z', 'Tab'])) }), 'keys'],
+        ['keys', 3, () => ({ keys: Array.from({ length: int(1, 3) }, () => pick(['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'Escape', 'Control+z', 'Control+Shift+z', 'Tab', 'Control+c'])) }), 'keys'],
         ['window size', 2, () => ({ w: int(900, 1900), h: int(600, 1150) }), 'size'],
         ['full screen', 1, () => ({ on: rnd() < 0.5 }), 'fullscreen'],
         ['language', 1, () => ({ lang: pick(langs) }), 'language'],

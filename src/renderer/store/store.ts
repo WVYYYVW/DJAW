@@ -24,7 +24,7 @@ import { RenderSession } from '../../core/render/session';
 import { Automation } from '../../core/automation';
 import { analyze, analyzeQuick, cachedAnalysis, loudness as loadLoudness } from '../services/analysis';
 import { enginePath, ensurePcm } from '../services/decode';
-import { dataDir, isBuiltinSample } from '../services/env';
+import { dataDir, env, isBuiltinSample } from '../services/env';
 import { Player } from '../services/player';
 import { Jobs } from '../services/jobs';
 import { MixPeaks } from '../../core/render/offline';
@@ -215,6 +215,8 @@ export class MixStore {
   private redoStack: Snapshot[] = [];
   colorCounter = 0;
   private autosaveTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The settings as this window last read or wrote them (saveSettings). */
+  private settingsBase: Record<string, unknown> | null = null;
   private restartTimer: ReturnType<typeof setTimeout> | null = null;
   private playingKey = '';
   private tempoCache: { revision: number; map: TempoMap } | null = null;
@@ -251,19 +253,34 @@ export class MixStore {
     this.trackUse = (s.trackUse as TrackUse) ?? 'auto';
     this.verifyTransitions = (s.verifyTransitions as boolean) ?? true;
     this.player.onRestartNeeded = () => this.restartPlayback(null);
+    this.settingsBase = this.settingsValues();
   }
 
-  saveSettings() {
-    const s = {
+  private settingsValues(): Record<string, unknown> {
+    return {
       showPanel: this.showPanel, panelHeight: this.panelHeight, transitionPanelHeight: this.transitionPanelHeight, showBrowser: this.showBrowser, editGrid: this.editGrid,
       browserWidth: this.browserWidth, browserSplit: this.browserSplit, showSamplerLane: this.showSamplerLane, keepInLibrary: this.keepInLibrary, defaultLoudness: this.defaultLoudness, visualInfo: this.visualInfo, reopenLast: this.reopenLast, compressAudio: this.compressAudio, embedLibraryAudio: this.embedLibraryAudio,
       showDecks: this.showDecks, showMixer: this.showMixer, exportNormalize: this.exportNormalize, embedMedia: this.embedMedia,
       openCueEditorOnAdd: this.openCueEditorOnAdd, showMixWaveform: this.showMixWaveform, customTransitions: this.customTransitions,
       recentDocuments: this.recentDocuments.slice(0, 10), defaultTransitionStyle: this.defaultTransitionStyle,
       mixStyle: this.mixStyle, setArc: this.setArc, trackUse: this.trackUse, verifyTransitions: this.verifyTransitions,
-      language: loadSettings().language,
     };
-    try { fs.mkdirSync(path.dirname(settingsFile()), { recursive: true }); fs.writeFileSync(settingsFile(), JSON.stringify(s, null, 2)); } catch { /* ignore */ }
+  }
+
+  /**
+   * Writes the settings. Other windows write the same file, so only what this window changed since it last read or
+   * wrote them goes in; the rest stays as the file has it (the recent mixes of every window are kept).
+   */
+  saveSettings() {
+    const mine = this.settingsValues();
+    const disk = loadSettings();
+    const base = this.settingsBase ?? {};
+    const out: Record<string, unknown> = { ...disk };
+    for (const [k, v] of Object.entries(mine)) if (!(k in disk) || JSON.stringify(v) !== JSON.stringify(base[k])) out[k] = v;
+    const theirs = Array.isArray(disk.recentDocuments) ? (disk.recentDocuments as string[]) : [];
+    out.recentDocuments = [...this.recentDocuments, ...theirs.filter(p => !this.recentDocuments.includes(p))].slice(0, 10);
+    this.settingsBase = { ...mine, recentDocuments: out.recentDocuments };
+    try { fs.mkdirSync(path.dirname(settingsFile()), { recursive: true }); fs.writeFileSync(settingsFile(), JSON.stringify(out, null, 2)); } catch { /* ignore */ }
   }
 
   subscribe = (f: () => void) => { this.listeners.add(f); return () => { this.listeners.delete(f); }; };
@@ -1854,7 +1871,9 @@ export class MixStore {
    * The mix waveform is drawn once step 2 is done.
    */
   async loadAnalyses() {
-    const urls = [...new Set([...this.clips, ...this.library, ...this.layers].map(c => c.url))].filter(u => !this.missingFiles.has(u) && !this.waveforms.has(u));
+    // (Tracks being read already — added, or pasted while this runs — are left to that.)
+    const busy = new Set(this.pending.map(p => p.url));
+    const urls = [...new Set([...this.clips, ...this.library, ...this.layers].map(c => c.url))].filter(u => !this.missingFiles.has(u) && !this.waveforms.has(u) && !busy.has(u));
     const items: (PendingTrack & { saved: boolean })[] = urls.map(u => ({ id: uuid(), url: u, name: path.basename(u, path.extname(u)), saved: false }));
     if (!items.length) { this.runPendingAutoMix(); return; }
     this.pending = [...this.pending, ...items];
@@ -2024,7 +2043,11 @@ export class MixStore {
 
   // MARK: Autosave / recovery
 
-  private static get autosavePath() { return dataDir('Autosave.djaw'); }
+  // Each window its own (main.ts: the window's slot).
+  private static get autosavePath() { return dataDir(env.window === 0 ? 'Autosave.djaw' : `Autosave-${env.window}.djaw`); }
+
+  /** Nothing open and nothing done: a .djaw opened from outside may go into this window. */
+  isEmptyDocument() { return !this.documentPath && !this.clips.length && !this.library.length && !this.isDirty && !this.pending.length; }
 
   private scheduleAutosave() {
     if (this.autosaveTimer) clearTimeout(this.autosaveTimer);

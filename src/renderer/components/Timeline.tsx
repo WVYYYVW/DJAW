@@ -1255,6 +1255,10 @@ class TimelineView {
       items.push({ label: L('ライブラリに戻す', 'Move Back to Library'), action: () => store.removeFromMix(id) });
       if (i != null && i > 0) items.push({ label: L('つなぎを編集（つなぎタブ）', 'Edit the Transition (Transition Tab)'), action: () => store.openTransitionEditor(id) });
       items.push({ separator: true });
+      // Two tracks and their transition, to paste here or into another window.
+      if (i != null && store.clips.length >= 2) items.push({ label: i > 0 ? L('前の曲とつなぎごとコピー', 'Copy with the Previous Track and Transition') : L('次の曲とつなぎごとコピー', 'Copy with the Next Track and Transition'), action: () => store.copyPair() });
+      if (i != null) items.push({ label: L('この曲の後ろにペースト（2曲とつなぎ）', 'Paste After This Track (2 Tracks and Transition)'), enabled: store.clipboardHasPair(), action: () => store.pastePair(i + 1) });
+      items.push({ separator: true });
       items.push({ label: L('ここから再生', 'Play from Here'), action: () => { store.seek(t); if (!store.isPlaying) store.play(); } });
       items.push({ separator: true });
       items.push({ label: L(`BPMを2倍にする（${Fmt.bpm(clip.bpm * 2)}）`, `Double BPM (${Fmt.bpm(clip.bpm * 2)})`), action: () => store.scaleClipBPM(id, 2) });
@@ -1294,6 +1298,7 @@ class TimelineView {
       items.push({ label: L('ミックスから削除', 'Remove from Mix'), action: () => store.deleteClip(id) });
     } else {
       items.push({ label: L('再生位置をここに移動', 'Move Playhead Here'), action: () => store.seek(t) });
+      items.push({ label: L('ここにペースト（2曲とつなぎ）', 'Paste Here (2 Tracks and Transition)'), enabled: store.clipboardHasPair(), action: () => store.pastePair(store.insertionIndex(t)) });
       items.push({ label: L('曲を追加…', 'Add Tracks…'), action: () => store.presentAddFiles() });
       if (process.platform !== 'darwin') items.push({ label: L('フォルダから曲を追加…', 'Add Tracks from Folder…'), action: () => store.presentAddFiles(true) });
     }

@@ -169,6 +169,12 @@ Windows では WebCodecs（H.264）＋ mp4 マルチプレクサ、または ffm
   - つなぎは mix-in の小節から数える：`models.transitionStart(c, master)`（曲の音声が mix-in より後に始まるとき c.start より前）。Automation.state／switchTime、つなぎエディタの範囲、タイムラインの長さ表示、simplify、演奏手順、曲名カードで使う。テスト `layout.test.ts`
   - `tests/e2e/monkey.cjs`：シード付きのランダム操作（編集・再生・Undo・タブ・ウィンドウ・言語・保存・タイムラインやレーンのドラッグ）を数百回、毎回 応答・エラー・状態の整合・再生中の位置と音を確認。E2E で 200 回（シード＝run 番号）。映像プレビューの開閉は Playwright がウィンドウに付くとレンダラーが落ちる（アプリ単体では落ちない）ので monkey では切り、`preview-stress.cjs`（素の CDP、開いている間に編集も）で確かめる
   - 速さ：`Lanes.points` が描いていないレーンの点を毎回 UUID 付きで作っていた（再描画で数百 ms）→ 固定の点をキャッシュ（`flatPoints`、凍結）。`Automation.switchPoint` はレーンのオブジェクト／種類と形で覚える。未知の `transition` は読み込み時に crossfade、`applyTransition` は無視
+- 0.4.8（2026-12-03）：複数ウィンドウと 2 曲のコピペ
+  - main.ts は `windows`（ウィンドウごとに slot 番号と canClose）。メニュー・ダイアログは押されたウィンドウ／送り主（`currentWindow`・`senderWindow`）へ。2 回目の起動（second-instance）や Mac の open-file は新しいウィンドウ（今のウィンドウが空＝`isEmptyDocument` ならそこ）。ファイル → 新しいウィンドウ（Ctrl+Shift+N）
+  - 自動保存はウィンドウごと（slot 0＝`Autosave.djaw`、n＝`Autosave-n.djaw`、レンダラーは `env.window`）。起動時に残っている `Autosave-n` があればそのウィンドウも開いて復元を聞く。解析プロセスはウィンドウごと（`analysisHost.ts` のキーは `送り主id/lane`、ウィンドウが閉じたら終了）。アップデートの表示は全ウィンドウへ
+  - 設定は他のウィンドウも書くので、`saveSettings` はこのウィンドウが変えた項目だけを上書き（`settingsBase` との差分、最近使ったミックスは合併）。言語を変えると他のウィンドウにも `languageChanged`
+  - 2 曲のコピペ：`store/pairClipboard.ts`。ページの copy／paste イベントで、テキスト「DJAW: A → B」と独自の型 `application/x-djaw-pair+json`（Chromium のウェブ用カスタムデータ。どの DJAW ウィンドウでも読める）。選択がないと copy が無効になるので `beforecopy`／`beforepaste` を取り消す。メニューや右クリックからは `edit:copy`／`edit:paste`（main が webContents.copy/paste）。文字の入力欄・選択中の文字・シートが開いている時は普通のコピペ。貼り付けは `insertPair`（新しい id、同じ中身の曲がもう読み込まれていればそのファイル、空のミックスならそのテンポ、`loadAnalyses` で解析・音声）
+  - E2E `tests/e2e/multi-window.cjs`（2 つ目のウィンドウ・Ctrl+C/V・メニュー・Undo・入力欄・設定・再起動で新しいウィンドウ・閉じる）。monkey に同じミックスへのコピペ
 - リリースの前に E2E を Mac・Windows で通すこと（Linux のクラウドだけの確認で Mac 版が壊れていた前例あり）
 - まだ Windows 実機で確認していないもの：AAC（Media Foundation）での M4A／映像書き出し、映像プレビューの別ウィンドウ、iTunes XML の実データ
 

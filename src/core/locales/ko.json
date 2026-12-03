@@ -1284,5 +1284,18 @@
  "End": "끝",
  "Track start": "곡의 시작",
  "Name card": "곡명 카드",
- "Drag to move the name card (by beats; Alt: quarter beats). Double-click to put it back": "드래그해서 곡명 카드를 옮기기(박 단위, Alt는 1/4박). 더블클릭하면 되돌림"
+ "Drag to move the name card (by beats; Alt: quarter beats). Double-click to put it back": "드래그해서 곡명 카드를 옮기기(박 단위, Alt는 1/4박). 더블클릭하면 되돌림",
+ "New Window": "새 창",
+ "Copy 2 Tracks with Their Transition": "트랜지션과 함께 2곡 복사",
+ "Paste 2 Tracks with Their Transition": "트랜지션과 함께 2곡 붙여넣기",
+ "Copied 2 tracks with their transition": "트랜지션과 함께 2곡을 복사했습니다",
+ "Paste them into any window (File → New Window) after the selected track": "어느 창에서든(파일 → 새 창) 선택한 곡 뒤에 붙여넣을 수 있습니다",
+ "Copy the selected track with the previous one and their transition / paste after the selected track (other windows too)": "선택한 곡을 앞 곡 및 트랜지션과 함께 복사 / 선택한 곡 뒤에 붙여넣기(다른 창에서도)",
+ "New window (another mix open at the same time)": "새 창(다른 믹스를 동시에 열기)",
+ "Copy with the Previous Track and Transition": "앞 곡 및 트랜지션과 함께 복사",
+ "Copy with the Next Track and Transition": "다음 곡 및 트랜지션과 함께 복사",
+ "Paste After This Track (2 Tracks and Transition)": "이 곡 뒤에 붙여넣기(2곡과 트랜지션)",
+ "Paste Here (2 Tracks and Transition)": "여기에 붙여넣기(2곡과 트랜지션)",
+ "The audio files of these tracks could not be found:\n{0}": "다음 곡의 오디오 파일을 찾을 수 없습니다:\n{0}",
+ "The clipboard holds no DJAW tracks (two tracks and their transition).\nSelect a track in another mix and copy it with Ctrl+C (⌘C on the Mac).": "클립보드에 DJAW 곡(2곡과 트랜지션)이 없습니다.\n다른 믹스에서 곡을 선택하고 Ctrl+C(Mac에서는 ⌘C)로 복사하세요."
 }

@@ -102,6 +102,8 @@ export function App() {
         case 'transitionEditor': if (sel && (s.index(sel) ?? 0) > 0) s.openTransitionEditor(sel); break;
         case 'copyTransition': s.copyTransition(); break;
         case 'pasteTransition': s.pasteTransition(); break;
+        case 'copyPair': s.copyPair(); break;
+        case 'pastePair': s.pastePair(); break;
         case 'zoomIn': s.zoom(1.4); break;
         case 'zoomOut': s.zoom(1 / 1.4); break;
         case 'zoomFit': s.zoomToFit(); break;
@@ -128,6 +130,13 @@ export function App() {
           s.changed();
           break;
         }
+        // Another window changed the language.
+        case 'languageChanged':
+          setLanguage(readLanguage(), env.locale);
+          document.documentElement.lang = languageTag();
+          setLang(n => n + 1);
+          s.changed();
+          break;
         case 'requestClose':
           if (await s.confirmDiscard()) { s.pause(); s.removeAutosave(); ipcRenderer.send('app:close'); }
           break;
@@ -242,9 +251,32 @@ export function App() {
       <VisualPreviewWindow />
       {s.profileEditorTarget && <TrackProfileSheet />}
       <UpdateCard />
+      <PairToast />
       {s.showShortcuts && <Shortcuts />}
       <Alert />
       <ContextMenuHost />
     </div>
   );
 }
+
+/** "Copied" for a moment after two tracks went to the clipboard (they can be pasted into any DJAW window). */
+function PairToast() {
+  const s = useStore();
+  const [, tick] = useState(0);
+  const c = s.pairCopied;
+  const left = c ? 3000 - (Date.now() - c.at) : 0;
+  useEffect(() => {
+    if (left <= 0) return;
+    const t = setTimeout(() => tick(n => n + 1), left + 20);
+    return () => clearTimeout(t);
+  }, [c?.at]);
+  if (!c || left <= 0) return null;
+  return (
+    <div className="pair-toast" role="status">
+      <b>{L('2曲をつなぎごとコピーしました', 'Copied 2 tracks with their transition')}</b>
+      <span>{c.text}</span>
+      <span className="faint">{L('ほかのウィンドウ（ファイル → 新しいウィンドウ）でも曲を選んで貼り付けられます', 'Paste them into any window (File → New Window) after the selected track')}</span>
+    </div>
+  );
+}
+

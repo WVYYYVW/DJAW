@@ -1284,5 +1284,18 @@
  "End": "結束",
  "Track start": "曲目開頭",
  "Name card": "曲名卡片",
- "Drag to move the name card (by beats; Alt: quarter beats). Double-click to put it back": "拖曳以移動曲名卡片（依拍；按住 Alt 為 1/4 拍）。按兩下還原"
+ "Drag to move the name card (by beats; Alt: quarter beats). Double-click to put it back": "拖曳以移動曲名卡片（依拍；按住 Alt 為 1/4 拍）。按兩下還原",
+ "New Window": "新增視窗",
+ "Copy 2 Tracks with Their Transition": "連同轉場複製 2 首曲目",
+ "Paste 2 Tracks with Their Transition": "連同轉場貼上 2 首曲目",
+ "Copied 2 tracks with their transition": "已連同轉場複製 2 首曲目",
+ "Paste them into any window (File → New Window) after the selected track": "可在任何視窗（檔案 → 新增視窗）中貼到所選曲目之後",
+ "Copy the selected track with the previous one and their transition / paste after the selected track (other windows too)": "連同前一首曲目及其轉場複製所選曲目 / 貼到所選曲目之後（其他視窗也可以）",
+ "New window (another mix open at the same time)": "新增視窗（同時開啟另一個混音）",
+ "Copy with the Previous Track and Transition": "連同前一首曲目和轉場複製",
+ "Copy with the Next Track and Transition": "連同下一首曲目和轉場複製",
+ "Paste After This Track (2 Tracks and Transition)": "貼到此曲目之後（2 首曲目和轉場）",
+ "Paste Here (2 Tracks and Transition)": "貼到這裡（2 首曲目和轉場）",
+ "The audio files of these tracks could not be found:\n{0}": "找不到以下曲目的音訊檔案：\n{0}",
+ "The clipboard holds no DJAW tracks (two tracks and their transition).\nSelect a track in another mix and copy it with Ctrl+C (⌘C on the Mac).": "剪貼簿中沒有 DJAW 的曲目（2 首曲目及其轉場）。\n請在另一個混音中選擇曲目，然後按 Ctrl+C（Mac 上為 ⌘C）複製。"
 }

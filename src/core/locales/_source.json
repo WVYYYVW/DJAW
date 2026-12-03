@@ -1284,5 +1284,18 @@
  "End": "終わり",
  "Track start": "曲の頭",
  "Name card": "曲名カード",
- "Drag to move the name card (by beats; Alt: quarter beats). Double-click to put it back": "ドラッグで曲名カードの位置を動かす（拍ごと。Alt で 1/4 拍）。ダブルクリックで戻す"
+ "Drag to move the name card (by beats; Alt: quarter beats). Double-click to put it back": "ドラッグで曲名カードの位置を動かす（拍ごと。Alt で 1/4 拍）。ダブルクリックで戻す",
+ "New Window": "新しいウィンドウ",
+ "Copy 2 Tracks with Their Transition": "2曲をつなぎごとコピー",
+ "Paste 2 Tracks with Their Transition": "2曲をつなぎごとペースト",
+ "Copied 2 tracks with their transition": "2曲をつなぎごとコピーしました",
+ "Paste them into any window (File → New Window) after the selected track": "ほかのウィンドウ（ファイル → 新しいウィンドウ）でも曲を選んで貼り付けられます",
+ "Copy the selected track with the previous one and their transition / paste after the selected track (other windows too)": "選んだ曲と前の曲をつなぎごとコピー / 選んだ曲の後ろにペースト（ほかのウィンドウへも）",
+ "New window (another mix open at the same time)": "新しいウィンドウ（別のミックスを同時に開く）",
+ "Copy with the Previous Track and Transition": "前の曲とつなぎごとコピー",
+ "Copy with the Next Track and Transition": "次の曲とつなぎごとコピー",
+ "Paste After This Track (2 Tracks and Transition)": "この曲の後ろにペースト（2曲とつなぎ）",
+ "Paste Here (2 Tracks and Transition)": "ここにペースト（2曲とつなぎ）",
+ "The audio files of these tracks could not be found:\n{0}": "次の曲の音声ファイルが見つかりません:\n{0}",
+ "The clipboard holds no DJAW tracks (two tracks and their transition).\nSelect a track in another mix and copy it with Ctrl+C (⌘C on the Mac).": "クリップボードに DJAW の曲（2曲とつなぎ）がありません。\nほかのミックスで曲を選んで Ctrl+C（Mac は ⌘C）でコピーしてください。"
 }

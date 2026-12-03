@@ -1284,5 +1284,18 @@
  "End": "Fin",
  "Track start": "Inicio de la pista",
  "Name card": "Tarjeta",
- "Drag to move the name card (by beats; Alt: quarter beats). Double-click to put it back": "Arrastra para mover la tarjeta del nombre (por tiempos; Alt: cuartos). Doble clic para restablecer"
+ "Drag to move the name card (by beats; Alt: quarter beats). Double-click to put it back": "Arrastra para mover la tarjeta del nombre (por tiempos; Alt: cuartos). Doble clic para restablecer",
+ "New Window": "Nueva ventana",
+ "Copy 2 Tracks with Their Transition": "Copiar 2 pistas con su transición",
+ "Paste 2 Tracks with Their Transition": "Pegar 2 pistas con su transición",
+ "Copied 2 tracks with their transition": "2 pistas copiadas con su transición",
+ "Paste them into any window (File → New Window) after the selected track": "Pégalas en cualquier ventana (Archivo → Nueva ventana) después de la pista seleccionada",
+ "Copy the selected track with the previous one and their transition / paste after the selected track (other windows too)": "Copiar la pista seleccionada con la anterior y su transición / pegar después de la pista seleccionada (también en otras ventanas)",
+ "New window (another mix open at the same time)": "Nueva ventana (otra mezcla abierta a la vez)",
+ "Copy with the Previous Track and Transition": "Copiar con la pista anterior y la transición",
+ "Copy with the Next Track and Transition": "Copiar con la pista siguiente y la transición",
+ "Paste After This Track (2 Tracks and Transition)": "Pegar después de esta pista (2 pistas y transición)",
+ "Paste Here (2 Tracks and Transition)": "Pegar aquí (2 pistas y transición)",
+ "The audio files of these tracks could not be found:\n{0}": "No se encontraron los archivos de audio de estas pistas:\n{0}",
+ "The clipboard holds no DJAW tracks (two tracks and their transition).\nSelect a track in another mix and copy it with Ctrl+C (⌘C on the Mac).": "El portapapeles no contiene pistas de DJAW (dos pistas y su transición).\nSelecciona una pista en otra mezcla y cópiala con Ctrl+C (⌘C en Mac)."
 }

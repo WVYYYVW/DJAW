@@ -1284,5 +1284,18 @@
  "End": "Fin",
  "Track start": "Début du morceau",
  "Name card": "Carte",
- "Drag to move the name card (by beats; Alt: quarter beats). Double-click to put it back": "Glissez pour déplacer la carte du titre (par temps ; Alt : quarts de temps). Double-clic pour la remettre"
+ "Drag to move the name card (by beats; Alt: quarter beats). Double-click to put it back": "Glissez pour déplacer la carte du titre (par temps ; Alt : quarts de temps). Double-clic pour la remettre",
+ "New Window": "Nouvelle fenêtre",
+ "Copy 2 Tracks with Their Transition": "Copier 2 morceaux avec leur transition",
+ "Paste 2 Tracks with Their Transition": "Coller 2 morceaux avec leur transition",
+ "Copied 2 tracks with their transition": "2 morceaux copiés avec leur transition",
+ "Paste them into any window (File → New Window) after the selected track": "Collez-les dans n’importe quelle fenêtre (Fichier → Nouvelle fenêtre) après le morceau sélectionné",
+ "Copy the selected track with the previous one and their transition / paste after the selected track (other windows too)": "Copier le morceau sélectionné avec le précédent et leur transition / coller après le morceau sélectionné (aussi dans d’autres fenêtres)",
+ "New window (another mix open at the same time)": "Nouvelle fenêtre (un autre mix ouvert en même temps)",
+ "Copy with the Previous Track and Transition": "Copier avec le morceau précédent et la transition",
+ "Copy with the Next Track and Transition": "Copier avec le morceau suivant et la transition",
+ "Paste After This Track (2 Tracks and Transition)": "Coller après ce morceau (2 morceaux et transition)",
+ "Paste Here (2 Tracks and Transition)": "Coller ici (2 morceaux et transition)",
+ "The audio files of these tracks could not be found:\n{0}": "Les fichiers audio de ces morceaux sont introuvables :\n{0}",
+ "The clipboard holds no DJAW tracks (two tracks and their transition).\nSelect a track in another mix and copy it with Ctrl+C (⌘C on the Mac).": "Le presse-papiers ne contient aucun morceau DJAW (deux morceaux et leur transition).\nSélectionnez un morceau dans un autre mix et copiez-le avec Ctrl+C (⌘C sur Mac)."
 }

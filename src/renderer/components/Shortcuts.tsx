@@ -22,6 +22,8 @@ export function Shortcuts() {
       ['Ctrl+Shift+Z / Ctrl+Y', L('やり直す', 'Redo')],
       ['Delete', L('選択した曲を削除', 'Delete the selected track')],
       ['Ctrl+Alt+Shift+C / V', L('つなぎ方をコピー / ペースト', 'Copy / paste a transition')],
+      ['Ctrl+C / V', L('選んだ曲と前の曲をつなぎごとコピー / 選んだ曲の後ろにペースト（ほかのウィンドウへも）', 'Copy the selected track with the previous one and their transition / paste after the selected track (other windows too)')],
+      ['Ctrl+Shift+N', L('新しいウィンドウ（別のミックスを同時に開く）', 'New window (another mix open at the same time)')],
       ['1 – 6', L('つなぎ方を適用（カットイン〜ロングミックス）', 'Apply a transition recipe (Cut In … Long Mix)')],
       ['Ctrl+Shift+M', L('曲を解析して全体を自動ミックス', 'Analyse & auto-mix everything')],
       ['Ctrl+Shift+A', L('おまかせミックス（曲順も自動）', 'Auto-arrange (order too)')],

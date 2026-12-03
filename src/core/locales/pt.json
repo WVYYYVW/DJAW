@@ -1284,5 +1284,18 @@
  "End": "Fim",
  "Track start": "Início da faixa",
  "Name card": "Cartão",
- "Drag to move the name card (by beats; Alt: quarter beats). Double-click to put it back": "Arraste para mover o cartão do nome (por tempos; Alt: quartos). Clique duplo para voltar"
+ "Drag to move the name card (by beats; Alt: quarter beats). Double-click to put it back": "Arraste para mover o cartão do nome (por tempos; Alt: quartos). Clique duplo para voltar",
+ "New Window": "Nova janela",
+ "Copy 2 Tracks with Their Transition": "Copiar 2 faixas com a transição",
+ "Paste 2 Tracks with Their Transition": "Colar 2 faixas com a transição",
+ "Copied 2 tracks with their transition": "2 faixas copiadas com a transição",
+ "Paste them into any window (File → New Window) after the selected track": "Cole-as em qualquer janela (Arquivo → Nova janela) depois da faixa selecionada",
+ "Copy the selected track with the previous one and their transition / paste after the selected track (other windows too)": "Copiar a faixa selecionada com a anterior e a transição / colar depois da faixa selecionada (também em outras janelas)",
+ "New window (another mix open at the same time)": "Nova janela (outra mixagem aberta ao mesmo tempo)",
+ "Copy with the Previous Track and Transition": "Copiar com a faixa anterior e a transição",
+ "Copy with the Next Track and Transition": "Copiar com a próxima faixa e a transição",
+ "Paste After This Track (2 Tracks and Transition)": "Colar depois desta faixa (2 faixas e transição)",
+ "Paste Here (2 Tracks and Transition)": "Colar aqui (2 faixas e transição)",
+ "The audio files of these tracks could not be found:\n{0}": "Os arquivos de áudio destas faixas não foram encontrados:\n{0}",
+ "The clipboard holds no DJAW tracks (two tracks and their transition).\nSelect a track in another mix and copy it with Ctrl+C (⌘C on the Mac).": "A área de transferência não contém faixas do DJAW (duas faixas e a transição).\nSelecione uma faixa em outra mixagem e copie-a com Ctrl+C (⌘C no Mac)."
 }

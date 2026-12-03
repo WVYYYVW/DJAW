@@ -786,3 +786,9 @@ button.update-chip.failed { background: rgba(255,110,90,0.18); color: #ffb3a6; }
 .card-strip { width: 100%; border-radius: 6px; overflow: hidden; border: 1px solid var(--line); margin-bottom: 4px; }
 .pgroup-body > .isection:has(.card-strip) { grid-column: 1 / -1; }
 .pgroup-body > .isection:has(.card-strip) .card-strip { max-width: 900px; }
+
+/* Two tracks copied (App.tsx: PairToast). */
+.pair-toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 905; max-width: min(560px, calc(100vw - 32px)); background: var(--panel2, #1d1e23); border: 1px solid var(--line2); border-radius: 10px; box-shadow: 0 10px 32px rgba(0,0,0,0.5); padding: 9px 14px; display: flex; flex-direction: column; gap: 3px; font-size: 12px; pointer-events: none; animation: pair-toast-in 0.15s ease-out; }
+.pair-toast b { font-size: 12.5px; }
+.pair-toast span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@keyframes pair-toast-in { from { opacity: 0; transform: translate(-50%, 6px); } }

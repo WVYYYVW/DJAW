@@ -10,6 +10,8 @@ export const env = {
   platform: process.platform,
   /** The main executable (DJAW.exe / DJAW.app/Contents/MacOS/DJAW), which can run Node with ELECTRON_RUN_AS_NODE. */
   exe: arg('djaw-exe') ?? process.execPath,
+  /** This window's number among the open windows (0: the first; picks its autosave file). */
+  window: Math.max(0, Number(arg('djaw-window') ?? 0) || 0),
 };
 
 export const dataDir = (...p: string[]) => path.join(env.userData, ...p);

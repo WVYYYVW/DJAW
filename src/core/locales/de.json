@@ -1284,5 +1284,18 @@
  "End": "Ende",
  "Track start": "Track-Anfang",
  "Name card": "Namenskarte",
- "Drag to move the name card (by beats; Alt: quarter beats). Double-click to put it back": "Ziehen, um die Namenskarte zu verschieben (in Schlägen; Alt: Viertel). Doppelklick: zurücksetzen"
+ "Drag to move the name card (by beats; Alt: quarter beats). Double-click to put it back": "Ziehen, um die Namenskarte zu verschieben (in Schlägen; Alt: Viertel). Doppelklick: zurücksetzen",
+ "New Window": "Neues Fenster",
+ "Copy 2 Tracks with Their Transition": "2 Tracks mit ihrem Übergang kopieren",
+ "Paste 2 Tracks with Their Transition": "2 Tracks mit ihrem Übergang einfügen",
+ "Copied 2 tracks with their transition": "2 Tracks mit ihrem Übergang kopiert",
+ "Paste them into any window (File → New Window) after the selected track": "In jedem Fenster (Datei → Neues Fenster) nach dem ausgewählten Track einfügen",
+ "Copy the selected track with the previous one and their transition / paste after the selected track (other windows too)": "Ausgewählten Track mit dem vorherigen und ihrem Übergang kopieren / nach dem ausgewählten Track einfügen (auch in anderen Fenstern)",
+ "New window (another mix open at the same time)": "Neues Fenster (ein weiterer Mix gleichzeitig geöffnet)",
+ "Copy with the Previous Track and Transition": "Mit dem vorherigen Track und Übergang kopieren",
+ "Copy with the Next Track and Transition": "Mit dem nächsten Track und Übergang kopieren",
+ "Paste After This Track (2 Tracks and Transition)": "Nach diesem Track einfügen (2 Tracks und Übergang)",
+ "Paste Here (2 Tracks and Transition)": "Hier einfügen (2 Tracks und Übergang)",
+ "The audio files of these tracks could not be found:\n{0}": "Die Audiodateien dieser Tracks wurden nicht gefunden:\n{0}",
+ "The clipboard holds no DJAW tracks (two tracks and their transition).\nSelect a track in another mix and copy it with Ctrl+C (⌘C on the Mac).": "Die Zwischenablage enthält keine DJAW-Tracks (zwei Tracks und ihren Übergang).\nWähle in einem anderen Mix einen Track und kopiere ihn mit Strg+C (⌘C auf dem Mac)."
 }

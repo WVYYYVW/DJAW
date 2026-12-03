@@ -121,7 +121,7 @@ export class Updater {
 
   private status: UpdateStatus | null = null;
 
-  constructor(private readonly L: Lang, private readonly window: () => BrowserWindow | null,
+  constructor(private readonly L: Lang, private readonly window: () => BrowserWindow | null, private readonly windows: () => BrowserWindow[],
     private readonly requestClose: () => void, private readonly settings: { get: (k: string) => unknown; set: (k: string, v: unknown) => void }) {
     // The update card's buttons.
     ipcMain.on('update:restart', () => this.restartNow());
@@ -132,12 +132,14 @@ export class Updater {
   /** Tells the window (card, toolbar chip, the progress in the Dock / taskbar). */
   private show(st: UpdateStatus | null) {
     this.status = st;
-    const w = this.window();
-    if (!w || w.isDestroyed()) return;
-    w.webContents.send('update:status', st);
-    if (st?.stage === 'downloading' && st.total) w.setProgressBar(Math.min(1, (st.received ?? 0) / st.total));
-    else if (st && (st.stage === 'verifying' || st.stage === 'preparing' || st.stage === 'installing')) w.setProgressBar(2); // indeterminate
-    else w.setProgressBar(-1);
+    // Every window shows it.
+    for (const w of this.windows()) {
+      if (w.isDestroyed()) continue;
+      w.webContents.send('update:status', st);
+      if (st?.stage === 'downloading' && st.total) w.setProgressBar(Math.min(1, (st.received ?? 0) / st.total));
+      else if (st && (st.stage === 'verifying' || st.stage === 'preparing' || st.stage === 'installing')) w.setProgressBar(2); // indeterminate
+      else w.setProgressBar(-1);
+    }
   }
 
   /** From the card: install now (the app closes, asking about unsaved changes first). */
