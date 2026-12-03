@@ -168,6 +168,42 @@ const check = (name, good, detail = '') => { results.push({ name, good, detail }
     await w2.evaluate(() => { setTimeout(() => window.close(), 0); }).catch(() => {});
     const two = await (async () => { const t0 = Date.now(); while (Date.now() - t0 < 15000) { if (await mixWindows() === 2) return true; await w1.waitForTimeout(300); } return false; })();
     check('closing one window keeps the rest open', two && await w1.evaluate(() => window.djaw.clips.length === 2));
+
+    // Dragging tracks back to the library: from the arrangement, and from the browser's mix list.
+    await w1.bringToFront();
+    await w1.evaluate(() => { const s = window.djaw; s.alertMessage = null; if (!s.showBrowser) s.toggle('showBrowser'); s.zoomToFit(); s.changed(); });
+    await w1.waitForTimeout(600);
+    const spot = await w1.evaluate(() => {
+      const v = window.djawTimeline, s = window.djaw, b = s.clips[1];
+      const el = document.querySelector('.timeline canvas:last-of-type') ?? document.querySelector('.timeline canvas');
+      const r = v.overlay.getBoundingClientRect();
+      for (let y = 4; y < r.height; y += 4) for (let x = 4; x < r.width; x += 8) {
+        const h = v.region(x + v.scrollX, y);
+        if (h.kind === 'clip' && h.id === b.id && h.part === 'body') return { x: r.left + x, y: r.top + y };
+      }
+      void el;
+      return null;
+    });
+    const lib = await w1.evaluate(() => { const r = document.querySelector('.library-section').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + Math.min(r.height / 2, 120) }; });
+    if (!spot) check('drag from the arrangement to the library', false, 'track not found on the timeline');
+    else {
+      await w1.mouse.move(spot.x, spot.y);
+      await w1.mouse.down();
+      await w1.mouse.move(spot.x + 20, spot.y, { steps: 4 });
+      await w1.mouse.move(lib.x, lib.y, { steps: 12 });
+      const lit = await w1.evaluate(() => document.querySelector('.library-section').classList.contains('drop-into'));
+      await w1.mouse.up();
+      await w1.waitForTimeout(300);
+      const r = await w1.evaluate(() => ({ mix: window.djaw.clips.map(c => c.title), lib: window.djaw.library.map(c => c.title) }));
+      check('drag from the arrangement to the library', lit && r.mix.length === 1 && r.lib.includes('Pair B 132'), JSON.stringify(r));
+      await w1.evaluate(() => window.djaw.undo());
+      check('…undo puts it back', await w1.evaluate(() => window.djaw.clips.length === 2));
+    }
+    const row = w1.locator('.track-row', { hasText: 'Pair A 128' }).first();
+    await row.dragTo(w1.locator('.library-section .track-list'));
+    await w1.waitForTimeout(300);
+    const r2 = await w1.evaluate(() => ({ mix: window.djaw.clips.map(c => c.title), lib: window.djaw.library.map(c => c.title) }));
+    check('drag from the mix list to the library', r2.mix.length === 1 && r2.lib.includes('Pair A 128'), JSON.stringify(r2));
     check('no errors in any window', problems.length === 0, problems.slice(0, 5).join(' · '));
   } catch (e) {
     check('run', false, String(e && e.stack || e));

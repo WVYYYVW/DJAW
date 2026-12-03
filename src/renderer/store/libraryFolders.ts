@@ -109,13 +109,16 @@ P.setAllFoldersCollapsed = function (collapsed) {
 
 P.moveTracksToFolder = function (ids, folder) {
   const set = new Set(ids);
-  if (![...this.library, ...this.clips].some(c => set.has(c.id) && (c.folder ?? null) !== folder)) return;
+  // (A mix track always moves: it goes back to the library, whatever folder it says it is in.)
+  if (!this.clips.some(c => set.has(c.id)) && !this.library.some(c => set.has(c.id) && (c.folder ?? null) !== folder)) return;
   this.pushUndo();
-  // Tracks dragged out of the mix go back to the library, into that folder.
+  // Tracks dragged out of the mix go back to the library, into that folder (one the library keeps already is moved there).
   const fromMix = this.clips.filter(c => set.has(c.id));
   if (fromMix.length) {
     this.clips = this.clips.filter(c => !set.has(c.id));
-    this.library = [...fromMix.map(c => ({ ...c, lockedPrevID: null })), ...this.library];
+    const kept = new Set(this.library.map(c => c.url));
+    for (const c of fromMix) if (kept.has(c.url)) set.add(this.library.find(x => x.url === c.url)!.id);
+    this.library = [...fromMix.filter(c => !kept.has(c.url)).map(c => ({ ...c, lockedPrevID: null })), ...this.library];
     if (!this.clips.length) this.pause(); else this.finishTimingEdit();
   }
   this.library = this.library.map(c => (set.has(c.id) ? { ...c, folder } : c));

@@ -385,3 +385,30 @@ test('the master limiter keeps peaks under −0.5 dBFS without moving anything i
   const first = onsets(r1.out)[0], want = r1.clips[0].start + 0.5 - r1.clips[0].trimStart;
   assert.ok(Math.abs(first - want) < 0.0015, `first click at ${first}, want ${want}`);
 });
+
+test('in a transition the leading track keeps its level: the other one gives way, not the whole mix', async () => {
+  // Two loud, dense tracks (a limited master): together they go well over the top.
+  const loud = (f: number, seconds: number) => {
+    const x = new Float32Array(Math.round(seconds * sr)), beat = 60 / 170;
+    for (let i = 0; i < x.length; i++) {
+      const t = i / sr, ph = t % beat;
+      x[i] = Math.tanh((Math.sin(2 * Math.PI * (50 + 150 * Math.exp(-ph * 30)) * ph) * Math.exp(-ph * 4) * 1.2 + ((t * f) % 1 - 0.5) * 0.8) * 2) * 0.98;
+    }
+    return x;
+  };
+  const a = loud(110, 80), b = loud(147, 80), silent = new Float32Array(80 * sr);
+  const mk = (url: string) => { const c = clip(url, 170, 80, 0); return c; };
+  const ca = mk('a'), cb = mk('b');
+  ca.mixOutBar = 40; cb.transition = 'bassSwap'; cb.transitionBars = 16;
+  const bar = 4 * 60 / 170;
+  const rms = (x: Float32Array, from: number, to: number) => { let e = 0; const i0 = Math.round(from * sr), i1 = Math.round(to * sr); for (let i = i0; i < i1; i++) e += x[i] * x[i]; return 10 * Math.log10(e / (i1 - i0)); };
+  const mix = await render([ca, cb], 170, 75, { a, b });
+  const alone = await render([ca, cb], 170, 75, { a, b: silent });
+  const t0 = mix.clips[1].start;
+  // Before the swap (bars 2…7 of 16) the outgoing track leads: the mix is no quieter than it alone.
+  for (let k = 2; k < 7; k++) {
+    const d = rms(mix.out, t0 + k * bar, t0 + (k + 1) * bar) - rms(alone.out, t0 + k * bar, t0 + (k + 1) * bar);
+    assert.ok(d > -0.6, `bar ${k}: the mix is ${d.toFixed(2)} dB under the outgoing track alone`);
+  }
+  assert.ok(peakOf(mix.out) <= Math.pow(10, -0.5 / 20) + 1e-4, `peak ${peakOf(mix.out)}`);
+});

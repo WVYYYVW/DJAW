@@ -215,6 +215,8 @@ export class MixStore {
   private redoStack: Snapshot[] = [];
   colorCounter = 0;
   private autosaveTimer: ReturnType<typeof setTimeout> | null = null;
+  /** A mix track is being dragged from the timeline over the library (Timeline.tsx). */
+  dragToLibrary = false;
   /** The settings as this window last read or wrote them (saveSettings). */
   private settingsBase: Record<string, unknown> | null = null;
   private restartTimer: ReturnType<typeof setTimeout> | null = null;

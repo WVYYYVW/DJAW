@@ -1178,6 +1178,29 @@ class TimelineView {
     this.requestDraw();
   }
 
+  /** A mix track dragged over the library (the browser's library list): dropping it there takes it out of the mix. */
+  overLibrary(e: MouseEvent) {
+    const d = this.drag;
+    if (!d || d.hit.kind !== 'clip' || d.hit.part !== 'body') return false;
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    return !!el?.closest?.('.library-section');
+  }
+
+  /** Dropped on the library: the drag's own edit is undone and the track goes back to the library. */
+  dropOnLibrary() {
+    const d = this.drag;
+    this.drag = null;
+    this.dragLabel = null;
+    store.isInteracting = false;
+    if (!d || d.hit.kind !== 'clip') return;
+    if (this.leadShift !== 0) { const shiftX = this.leadShift * this.pps; this.leadShift = 0; this.scrollTo(this.scrollX - shiftX); }
+    if (d.moved) store.undo();
+    store.removeFromMix(d.hit.id);
+    this.overlay.style.cursor = '';
+    this.updateDocumentSize();
+    this.requestDraw();
+  }
+
   mouseUp(px: number) {
     const d = this.drag;
     this.dragLabel = null;
@@ -1328,6 +1351,8 @@ export function Timeline() {
 
   useEffect(() => {
     const v = new TimelineView(canvas.current!, overlay.current!, scroller.current!, spacer.current!, header.current!);
+    // For the automated tests (where things are on the canvas).
+    (window as unknown as { djawTimeline: unknown }).djawTimeline = v;
     const hd = header.current!;
     const headerDown = (e: MouseEvent) => { const r = hd.getBoundingClientRect(); v.headerClick(e.clientY - r.top); };
     hd.addEventListener('mousedown', headerDown);
@@ -1348,8 +1373,21 @@ export function Timeline() {
     };
     sc.addEventListener('scroll', onScroll);
     const pos = (e: MouseEvent) => { const r = w.getBoundingClientRect(); return [e.clientX - r.left + v.scrollX, e.clientY - r.top]; };
-    const move = (e: MouseEvent) => { const [x, y] = pos(e); if (v.drag) v.mouseDrag(x, y, e); else v.mouseMove(x, y); };
-    const up = (e: MouseEvent) => { const [x] = pos(e); v.mouseUp(x); window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); };
+    // A track dragged over the library is shown as going there (and does not move on the timeline meanwhile).
+    const hint = (on: boolean) => { if (store.dragToLibrary !== on) { store.dragToLibrary = on; store.changed(); } };
+    const move = (e: MouseEvent) => {
+      const [x, y] = pos(e);
+      if (!v.drag) { v.mouseMove(x, y); return; }
+      const lib = v.overLibrary(e);
+      hint(lib);
+      if (!lib) v.mouseDrag(x, y, e);
+    };
+    const up = (e: MouseEvent) => {
+      const [x] = pos(e);
+      if (v.overLibrary(e)) v.dropOnLibrary(); else v.mouseUp(x);
+      hint(false);
+      window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up);
+    };
     const down = (e: MouseEvent) => {
       if (e.button !== 0) return;
       w.focus();

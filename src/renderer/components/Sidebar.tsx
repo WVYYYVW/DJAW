@@ -134,8 +134,9 @@ function TrackRow({ clip, index, inMix, depth = 0, order }: { clip: Clip; index:
           const raw = e.dataTransfer.getData(DRAG_TRACKS);
           if (!raw) return;
           const d = JSON.parse(raw) as { id: string; ids?: string[]; inMix: boolean };
-          if (d.inMix) return;
           e.preventDefault(); e.stopPropagation();
+          // A mix track dropped on a library track: back to the library, in that track's folder.
+          if (d.inMix) { s.moveTracksToFolder(d.ids ?? [d.id], clip.folder ?? null); return; }
           s.moveLibraryTracks(d.ids ?? [d.id], clip.id);
         }}
         draggable onDragStart={e => {
@@ -303,7 +304,7 @@ function LibrarySection() {
   const visibleIDs = order.map(c => c.id);
   const allSelected = visibleIDs.length > 1 && visibleIDs.every(id => s.librarySelection.has(id));
   return (
-    <div className="side-section grow">
+    <div className={'side-section grow library-section' + (s.dragToLibrary ? ' drop-into' : '')}>
       <div className="side-head">
         <span className="side-title" title={L('ミックスに入れる前の曲', 'Tracks not in the mix yet')}>{L('ライブラリ', 'Library')}</span>
         <div className="spacer" />
