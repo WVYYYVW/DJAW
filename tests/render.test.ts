@@ -414,7 +414,8 @@ test('in a transition the leading track keeps its level: the other one gives way
     else {
       // Both faders left up for the whole transition (drawn lanes all at full): the outgoing track keeps leading.
       cb.transition = 'custom';
-      cb.lanes = { inVolume: [pt(0, 1), pt(1, 1)], outVolume: [pt(0, 1), pt(1, 1)], inLow: [pt(0, 1), pt(1, 1)], outLow: [pt(0, 1), pt(1, 1)] };
+      const full = () => [pt(0, 1), pt(1, 1)];
+      cb.lanes = { inVolume: full(), outVolume: full(), inLow: full(), outLow: full(), inMid: full(), outMid: full(), inHigh: full(), outHigh: full() };
     }
     const mix = await render([ca, cb], 170, 110, { a, b });
     const alone = await render([ca, cb], 170, 110, { a, b: silent });
